@@ -185,8 +185,9 @@ MIMGUI_EXPORT int32_t ImGui_ImplWin32_WndProcHandler(void* hwnd, uint32_t msg, u
 
 MIMGUI_EXPORT MimguiContext* ImGui_ImplDX9_Init(void* device)
 {
-    ImGuiIO& io = ImGui::GetIO();
-    io.BackendRendererName = "moonloader";
+    // dx9.lua makes its context after this, and names the renderer itself: the first script has none here
+    if (ImGui::GetCurrentContext())
+        ImGui::GetIO().BackendRendererName = "moonloader";
     return new MimguiContext{};
 }
 
