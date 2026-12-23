@@ -100,7 +100,9 @@ void CLuaScript::SetGlobals()
     if (luaL_dostring(L, "package.loaders[#package.loaders + 1] = function(name)\n"
                          "    local module = name:match('^lib[./\\\\](.+)$')\n"
                          "    return module and function() return require(module) end or nil\n"
-                         "end"))
+                         "end\n"
+                         // lua 5.2's name for it, there in moonloader's luajit
+                         "table.unpack = table.unpack or unpack"))
         lua_pop(L, 1);
     CMoonLoader::Log(MOON_LOG_DEBUG, this, "package.path = %s", path.c_str());
 
@@ -139,6 +141,7 @@ bool CLuaScript::Load()
     RegisterOpcodeNatives(L);
     RegisterInputNatives(L);
     RegisterMemoryNatives(L);
+    RegisterEngineNatives(L);
     RegisterGameNatives(L);
     RegisterSampNatives(L);
     RegisterAudioNatives(L);
