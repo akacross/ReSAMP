@@ -1,4 +1,5 @@
 #include "Pad.h"
+#include "../Scripts/ScriptMemoryGame.h"
 
 #include "../FrontEnd/Frontend.h"
 #include "../GUI/DXUT/guibase.h"
@@ -885,6 +886,9 @@ bool CPad::GetAccelerateJustDown()
 
 bool CPad::CycleCameraModeUpJustDown()
 {
+    if (GamePatched(GAME_PATCH_CAMERA_UP))
+        return false;
+
     switch (Mode)
     {
         case 0:
@@ -899,6 +903,9 @@ bool CPad::CycleCameraModeUpJustDown()
 
 bool CPad::CycleCameraModeDownJustDown()
 {
+    if (GamePatched(GAME_PATCH_CAMERA_DOWN))
+        return false;
+
     switch (Mode)
     {
         case 1:
@@ -913,6 +920,9 @@ bool CPad::CycleCameraModeDownJustDown()
 
 bool CPad::CycleCameraModeJustDown()
 {
+    if (GamePatched(GAME_PATCH_CAMERA))
+        return false;
+
     return CycleCameraModeUpJustDown() || CycleCameraModeDownJustDown();
 }
 

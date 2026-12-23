@@ -5,6 +5,7 @@ add_library(moonloader MODULE
 	LuaAudio.cpp
 	LuaCore.cpp
 	LuaDownload.cpp
+	LuaEngine.cpp
 	LuaGame.cpp
 	LuaIni.cpp
 	LuaInput.cpp

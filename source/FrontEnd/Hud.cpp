@@ -1,4 +1,5 @@
 #include "Hud.h"
+#include "../Scripts/ScriptMemoryGame.h"
 
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
@@ -511,6 +512,9 @@ void CHud::DrawWeaponAmmo(CPed* pPed, int32 x, int32 y, float fAlpha)
 void CHud::DrawRadar()
 {
     ZoneScopedN("CHud::DrawRadar");
+    if (GamePatched(GAME_PATCH_DRAW_RADAR))
+        return;
+
     if (CEntryExitManager::GetEnterState() == EE_ENTERING || CEntryExitManager::GetEnterState() == EE_CAMERA_FADE)
         return;
 

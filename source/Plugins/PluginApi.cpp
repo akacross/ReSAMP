@@ -607,6 +607,11 @@ public:
         return &m_samp;
     }
 
+    IGame* GetGame() override
+    {
+        return PluginApiGetGame();
+    }
+
 private:
     char m_directory[GAME_MAX_PATH] = {};
     CPluginConsole m_console;

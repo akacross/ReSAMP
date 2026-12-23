@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "../Scripts/ScriptMemoryGame.h"
 
 #include "../Animation/AnimManager.h"
 #include "../Audio/AudioEngine.h"
@@ -287,7 +288,8 @@ void CGame::Process()
 
         CGameLogic::Update();
 
-        CCoronas::DoSunAndMoon();
+        if (!GamePatched(GAME_PATCH_SUN))
+            CCoronas::DoSunAndMoon();
         CCoronas::Update();
 
         CShadows::UpdatePermanentShadows();

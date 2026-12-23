@@ -1,4 +1,5 @@
 #include "Automobile.h"
+#include "../Scripts/ScriptMemoryGame.h"
 
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
@@ -2719,7 +2720,7 @@ void CAutomobile::ProcessControl()
 
         float fSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
 
-        if (m_nVehicleFlags.bAudioChangingGear && GetGasPedal() > 0.4f && GetBrakePedal() < 0.1f && fSpeed > 0.15f && this == FindPlayerVehicle() &&
+        if (m_nVehicleFlags.bAudioChangingGear && !GamePatched(GAME_PATCH_GEAR_CHANGE_KICK) && GetGasPedal() > 0.4f && GetBrakePedal() < 0.1f && fSpeed > 0.15f && this == FindPlayerVehicle() &&
             TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_1STPERSON)
         {
             bool bOkToChange = false;

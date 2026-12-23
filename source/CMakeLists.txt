@@ -192,6 +192,7 @@ add_executable(gta_sa WIN32
 	ModLoader/ModLoaderIni.cpp
 	ModLoader/ModLoaderMenu.cpp
 	Plugins/PluginApi.cpp
+	Plugins/PluginGame.cpp
 	Plugins/PluginManager.cpp
 	Plugins/PluginScreen.cpp
 	Plugins/PluginWorld.cpp
@@ -352,6 +353,7 @@ add_executable(gta_sa WIN32
 	Scripts/ScriptConsole.cpp
 	Scripts/CustomScript.cpp
 	Scripts/ScriptMemory.cpp
+	Scripts/ScriptMemoryGame.cpp
 	Scripts/Plugins/Cleo.cpp
 	Scripts/Plugins/FileSystemOperations.cpp
 	Scripts/Plugins/IniFiles.cpp

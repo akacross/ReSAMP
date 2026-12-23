@@ -25,3 +25,4 @@ IEntities* PluginApiGetEntities();
 IWorld* PluginApiGetWorld();
 IInput* PluginApiGetInput();
 IRender* PluginApiGetRender();
+IGame* PluginApiGetGame();
