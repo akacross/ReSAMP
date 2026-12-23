@@ -28,6 +28,10 @@ set(GTA_OUT_DIR ${GTA_ARCH})
 if(GTA_RENDERER STREQUAL "VULKAN")
 	set(GTA_OUT_DIR ${GTA_ARCH}-vulkan)
 endif()
+# a mingw build (cross-built from linux) apart from the native one of the same arch: their static libraries differ
+if(MINGW)
+	set(GTA_OUT_DIR ${GTA_OUT_DIR}-mingw)
+endif()
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build/binaries/${GTA_OUT_DIR}/$<CONFIG>)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build/libraries/${GTA_OUT_DIR}/$<CONFIG>)

@@ -19,6 +19,8 @@
 #include "../Vehicles/handlingMgr.h"
 #include "../Weapons/WeaponInfo.h"
 #include "../platform/platform.h"
+
+#include <cstdlib>
 #include "DataMerge.h"
 #include "ModAudio.h"
 #include "ModFiles.h"
@@ -243,6 +245,10 @@ void CModLoader::UpdateWatcher()
         return;
     }
     s_watcher = std::thread(WatcherThread, s_pWatcher, GetRootPath());
+    // a return out of GameMain before CModLoader::Shutdown leaves the thread running: std::thread's destructor
+    // would call std::terminate. registered after s_watcher was made, atexit's runs before its destructor
+    static bool s_bStopAtExit = (atexit([] { CModLoader::StopWatcher(); }), true);
+    (void)s_bStopAtExit;
     Log("Watching the mods' folder for changes.");
 }
 
