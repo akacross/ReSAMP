@@ -1,24 +1,64 @@
 // the plugins' entities and world
 #include "../Collision/ColPoint.h"
-#include "../Core/Pools.h"
-#include "../Core/World.h"
+#include "../Core/Maths/Quaternion.h"
+#include "../Core/Timer.h"
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/Radar.h"
-#include "../Maths/Quaternion.h"
-#include "../Objects/Object.h"
+#include "../ModelInfo/ModelInfo.h"
+#include "../ModelInfo/ModelUtil.h"
+#include "../ModelInfo/VehicleModelInfo.h"
+#include "../Network/NetGame.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Peds/Player.h"
 #include "../Peds/PlayerPed.h"
-#include "../Peds/player.h"
-#include "../Scripts/Plugins/Cleo.h"
+#include "../Scripts/ScriptMemory.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Weapons/Explosion.h"
+#include "../World/Game.h"
+#include "../World/Objects/Object.h"
+#include "../World/Pools.h"
+#include "../World/Streaming/Streaming.h"
+#include "../World/Weather/Clock.h"
+#include "../World/Weather/Weather.h"
+#include "../World/World.h"
 #include "PluginApi.h"
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+
+extern bool gPlayerPedVisible;
 
 static_assert(ENTITY_TYPE_NOTHING == RESAMP_ENTITY_NONE && ENTITY_TYPE_BUILDING == RESAMP_ENTITY_BUILDING && ENTITY_TYPE_VEHICLE == RESAMP_ENTITY_VEHICLE &&
               ENTITY_TYPE_PED == RESAMP_ENTITY_PED && ENTITY_TYPE_OBJECT == RESAMP_ENTITY_OBJECT && ENTITY_TYPE_DUMMY == RESAMP_ENTITY_DUMMY &&
               ENTITY_TYPE_NOTINPOOLS == RESAMP_ENTITY_OTHER);
+static_assert(EXP_TYPE_GRENADE == RESAMP_EXPLOSION_GRENADE && EXP_TYPE_TINY == RESAMP_EXPLOSION_TINY);
+
+// what the plugins created
+static std::vector<std::pair<eReSAMPEntity, int32>> s_owned;
+
+bool PluginApiIsGameLoaded()
+{
+    return FindPlayerPed() != NULL;
+}
+
+void PluginApiOwnEntity(eReSAMPEntity type, int32_t handle)
+{
+    // the game's rid of some by itself
+    s_owned.erase(std::remove_if(s_owned.begin(), s_owned.end(), [](const auto& owned) { return !PluginApiGetEntity(owned.first, owned.second); }), s_owned.end());
+    s_owned.emplace_back(type, handle);
+}
+
+void PluginApiForgetEntities()
+{
+    s_owned.clear();
+}
 
 CEntity* PluginApiGetEntity(eReSAMPEntity type, int32_t handle)
 {
+    // no pools yet
+    if (!CPools::ms_pObjectPool)
+        return NULL;
     switch (type)
     {
         case RESAMP_ENTITY_PED:
@@ -98,6 +138,10 @@ public:
                 flags |= RESAMP_ENTITY_FADING_OUT;
             if (!pPed->IsAlive())
                 flags |= RESAMP_ENTITY_DEAD;
+            if (pPed->IsPlayer())
+                flags |= RESAMP_ENTITY_PLAYER;
+            if (pPed->GetCharCreatedBy() != RANDOM_CHAR)
+                flags |= RESAMP_ENTITY_MISSION;
         }
         else if (type == RESAMP_ENTITY_VEHICLE)
         {
@@ -106,6 +150,10 @@ public:
                 flags |= RESAMP_ENTITY_FADING_OUT;
             if (pVehicle->GetStatus() == STATUS_WRECKED || pVehicle->m_nVehicleFlags.bIsDrowning)
                 flags |= RESAMP_ENTITY_DEAD;
+            if (pVehicle->GetStatus() == STATUS_WRECKED)
+                flags |= RESAMP_ENTITY_WRECKED;
+            if (pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
+                flags |= RESAMP_ENTITY_MISSION;
             if (pVehicle->m_nVehicleFlags.bEngineOn)
                 flags |= RESAMP_ENTITY_ENGINE_ON;
             if (pVehicle->m_nVehicleFlags.bSirenOrAlarm)
@@ -196,6 +244,199 @@ public:
         if (CVehicle* pVehicle = GetVehicle(vehicle))
             pVehicle->SetEngineOn(on);
     }
+
+    int32_t GetNearby(int32_t ped, eReSAMPEntity type, int32_t slot) override
+    {
+        CPed* pPed = CPools::GetPedPool().GetAt(ped);
+        CPedIntelligence* pIntelligence = pPed ? pPed->GetPedIntelligence() : NULL;
+        if (!pIntelligence || slot < 0 || slot >= CEntityScanner::MAX_NUM_ENTITIES)
+            return -1;
+        if (type == RESAMP_ENTITY_PED)
+        {
+            CPed* pNearby = (CPed*)pIntelligence->GetNearbyPeds()[slot];
+            return pNearby ? CPools::GetPedPool().GetIndex(pNearby) : -1;
+        }
+        if (type == RESAMP_ENTITY_VEHICLE)
+        {
+            CVehicle* pNearby = (CVehicle*)pIntelligence->GetNearbyVehicles()[slot];
+            return pNearby ? CPools::GetVehiclePool().GetIndex(pNearby) : -1;
+        }
+        return -1;
+    }
+
+    int32_t GetTargetedPed(int32_t player) override
+    {
+        CPed* pPed = (uint32)player < WORLD_MAX_PLAYERS ? CWorld::Players[player].pPed : NULL;
+        CEntity* pTarget = pPed ? pPed->GetWeaponLockOnTarget() : NULL;
+        return pTarget && pTarget->GetIsTypePed() ? CPools::GetPedPool().GetIndex((CPed*)pTarget) : -1;
+    }
+
+    const char* GetVehicleName(int32_t model) override
+    {
+        CBaseModelInfo* pModelInfo = (uint32)model < NUM_MODEL_INFOS ? CModelInfo::GetModelInfo(model) : NULL;
+        return pModelInfo && pModelInfo->GetModelType() == MI_TYPE_VEHICLE ? ((CVehicleModelInfo*)pModelInfo)->GetGameName() : NULL;
+    }
+
+    uint32_t GetAddress(eReSAMPEntity type, int32_t handle) override
+    {
+        return ScriptMemoryEntityAddress(PluginApiGetEntity(type, handle));
+    }
+
+    int32_t GetHandleAt(eReSAMPEntity type, uint32_t address) override
+    {
+        return ScriptMemoryEntityHandle(type, address);
+    }
+
+    bool SetPosition(eReSAMPEntity type, int32_t handle, const float* position) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        if (!pEntity)
+            return false;
+        if (type == RESAMP_ENTITY_PED && ((CPed*)pEntity)->m_nPedFlags.bInVehicle && ((CPed*)pEntity)->m_pMyVehicle)
+            pEntity = ((CPed*)pEntity)->m_pMyVehicle;
+        CVector pos(position[0], position[1], position[2]);
+        ((CPhysical*)pEntity)->Teleport(pos, false);
+        CWorld::ClearSpaceForMissionEntity(pos, pEntity);
+        return true;
+    }
+
+    float GetHeading(eReSAMPEntity type, int32_t handle) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        float heading = pEntity ? RADTODEG(pEntity->GetHeading()) : 0.0f;
+        return heading < 0.0f ? heading + 360.0f : heading;
+    }
+
+    bool SetHeading(eReSAMPEntity type, int32_t handle, float heading) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        if (!pEntity)
+            return false;
+        if (type == RESAMP_ENTITY_PED)
+        {
+            ((CPed*)pEntity)->SetHeadingDeg(heading);
+            return true;
+        }
+        CWorld::Remove(pEntity);
+        pEntity->SetHeading(DEGTORAD(heading));
+        pEntity->UpdateRwMatrix();
+        pEntity->UpdateRwFrame();
+        CWorld::Add(pEntity);
+        return true;
+    }
+
+    bool GetVelocity(eReSAMPEntity type, int32_t handle, float* velocity) override
+    {
+        CPhysical* pEntity = (CPhysical*)PluginApiGetEntity(type, handle);
+        if (!pEntity)
+            return false;
+        const CVector& speed = pEntity->GetMoveSpeed();
+        velocity[0] = speed.x * TIMER_STEPS_PER_SECOND;
+        velocity[1] = speed.y * TIMER_STEPS_PER_SECOND;
+        velocity[2] = speed.z * TIMER_STEPS_PER_SECOND;
+        return true;
+    }
+
+    bool SetVelocity(eReSAMPEntity type, int32_t handle, const float* velocity) override
+    {
+        CPhysical* pEntity = (CPhysical*)PluginApiGetEntity(type, handle);
+        if (!pEntity)
+            return false;
+        pEntity->SetMoveSpeed(velocity[0] / TIMER_STEPS_PER_SECOND, velocity[1] / TIMER_STEPS_PER_SECOND, velocity[2] / TIMER_STEPS_PER_SECOND);
+        return true;
+    }
+
+    int32_t GetModel(eReSAMPEntity type, int32_t handle) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        return pEntity ? pEntity->GetModelIndex() : -1;
+    }
+
+    bool IsVisible(eReSAMPEntity type, int32_t handle) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        return pEntity && pEntity->GetIsVisible();
+    }
+
+    bool SetVisible(eReSAMPEntity type, int32_t handle, bool visible) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        if (!pEntity)
+            return false;
+        // the camera sets the player's each frame
+        if (pEntity == FindPlayerPed())
+            gPlayerPedVisible = visible;
+        pEntity->SetIsVisible(visible);
+        return true;
+    }
+
+    bool IsOnScreen(eReSAMPEntity type, int32_t handle) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        return pEntity && pEntity->GetIsOnScreen();
+    }
+
+    bool HasCollision(eReSAMPEntity type, int32_t handle) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        return pEntity && pEntity->GetUsesCollision();
+    }
+
+    bool SetCollision(eReSAMPEntity type, int32_t handle, bool collision) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        if (pEntity)
+            pEntity->SetUsesCollision(collision);
+        return pEntity != NULL;
+    }
+
+    int32_t GetInterior(eReSAMPEntity type, int32_t handle) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        return pEntity ? pEntity->GetAreaCode() : -1;
+    }
+
+    bool SetInterior(eReSAMPEntity type, int32_t handle, int32_t interior) override
+    {
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        if (pEntity)
+            pEntity->SetAreaCode((uint8)interior);
+        return pEntity != NULL;
+    }
+
+    int32_t CreateObject(int32_t model, const float* position, const float* rotation) override
+    {
+        if (!PluginApiIsGameLoaded() || IsValidPedModel(model) || IsValidVehicleModel(model) || !CPools::GetObjectPool().GetNoOfFreeSpaces() || !::LoadModel(model))
+            return -1;
+        CObject* pObject = CObject::CreateScriptObject(model, CVector(position[0], position[1], position[2]), CVector(rotation[0], rotation[1], rotation[2]), 0.0f);
+        if (!pObject)
+            return -1;
+        pObject->SetAreaCode((uint8)CGame::currArea);
+        int32 handle = CPools::GetObjectPool().GetIndex(pObject);
+        PluginApiOwnEntity(RESAMP_ENTITY_OBJECT, handle);
+        return handle;
+    }
+
+    bool Destroy(eReSAMPEntity type, int32_t handle) override
+    {
+        auto it = std::find(s_owned.begin(), s_owned.end(), std::make_pair(type, (int32)handle));
+        if (it == s_owned.end())
+            return false;
+        s_owned.erase(it);
+        CEntity* pEntity = PluginApiGetEntity(type, handle);
+        if (!pEntity)
+            return false;
+        if (type == RESAMP_ENTITY_PED)
+        {
+            ((CPed*)pEntity)->RemoveFromVehicle();
+            CPed::DestroyScriptActor((CPed*)pEntity);
+        }
+        else if (type == RESAMP_ENTITY_VEHICLE)
+            CVehicle::DestroyScriptVehicle((CVehicle*)pEntity);
+        else
+            CObject::DestroyScriptObject((CObject*)pEntity);
+        return true;
+    }
 };
 
 static sRadarTrace* GetTrace(int32 blip)
@@ -242,8 +483,12 @@ public:
         hit->depth = colPoint.GetDepth();
         hit->surface = colPoint.GetSurfaceTypeB();
         hit->piece = colPoint.GetPieceTypeB();
+        hit->light = colPoint.GetLightingB();
+        hit->lineSurface = colPoint.GetSurfaceTypeA();
+        hit->linePiece = colPoint.GetPieceTypeA();
+        hit->lineLight = colPoint.GetDataA().m_lighting;
         hit->entityType = pEntity ? (eReSAMPEntity)pEntity->GetType() : RESAMP_ENTITY_NONE;
-        hit->entityAddress = CleoEntityStructAddress(pEntity);
+        hit->entityAddress = ScriptMemoryEntityAddress(pEntity);
         return true;
     }
 
@@ -289,6 +534,97 @@ public:
     bool MoveBlip(int32_t blip, const float* position) override
     {
         return MoveTrace(GetTrace(blip), position);
+    }
+
+    void GetTime(int32_t* hour, int32_t* minute) override
+    {
+        *hour = CClock::GetGameClockHours();
+        *minute = CClock::GetGameClockMinutes();
+    }
+
+    void SetTime(int32_t hour, int32_t minute) override
+    {
+        if (hour < 0 || hour > 23 || minute < 0 || minute > 59)
+            return;
+        CClock::SetGameClock((uint8)hour, (uint8)minute, 0);
+        // a stopped clock is held there each frame
+        if (pNetGame)
+        {
+            pNetGame->GetSettings()->byteWorldTime_Hour = (uint8)hour;
+            pNetGame->GetSettings()->byteWorldTime_Minute = (uint8)minute;
+        }
+    }
+
+    int32_t GetWeather() override
+    {
+        return CWeather::NewWeatherType;
+    }
+
+    void SetWeather(int32_t weather, bool atOnce) override
+    {
+        if (weather < 0 || weather > 255)
+            return;
+        if (atOnce)
+            CWeather::ForceWeatherNow((int16)weather);
+        else
+            CWeather::ForceWeather((int16)weather);
+    }
+
+    float GetGravity() override
+    {
+        return PHYSICAL_GRAVITY;
+    }
+
+    void SetGravity(float gravity) override
+    {
+        PHYSICAL_GRAVITY = gravity;
+    }
+
+    float GetTimeScale() override
+    {
+        return CTimer::GetTimeScale();
+    }
+
+    void SetTimeScale(float scale) override
+    {
+        CTimer::SetTimeScale(MAX(scale, 0.0f));
+    }
+
+    int32_t GetInterior() override
+    {
+        return CGame::currArea;
+    }
+
+    void SetInterior(int32_t interior) override
+    {
+        if (interior < 0 || interior > 255 || !PluginApiIsGameLoaded())
+            return;
+        CGame::currArea = interior;
+        CStreaming::RemoveBuildingsNotInArea(interior);
+        FindPlayerPed()->SetAreaCode((uint8)interior);
+    }
+
+    bool AddExplosion(eReSAMPExplosion type, const float* position, bool sound, bool damage, float shake) override
+    {
+        if (type < 0 || type >= (int32)EXP_LAST_EXPLOSIONTYPE || !PluginApiIsGameLoaded())
+            return false;
+        return CExplosion::AddExplosion(NULL, NULL, (eExplosionType)type, CVector(position[0], position[1], position[2]), 0, sound, shake < 0.0f ? -1.0f : shake, !damage);
+    }
+
+    bool LoadModel(int32_t model) override
+    {
+        return ::LoadModel(model);
+    }
+
+    bool IsModelLoaded(int32_t model) override
+    {
+        return model >= 0 && model < NUM_MODEL_INFOS && CStreaming::HasModelLoaded(model);
+    }
+
+    void ReleaseModel(int32_t model) override
+    {
+        if (model >= 0 && model < NUM_MODEL_INFOS && CModelInfo::GetModelInfo(model))
+            CStreaming::SetMissionDoesntRequireModel(model);
     }
 };
 

@@ -2,19 +2,24 @@
 
 #include "../Core/FileMgr.h"
 #include "../Core/KeyGen.h"
+#include "../Core/Platform/platform.h"
 #include "../ModLoader/ModFiles.h"
 #include "../ModLoader/ModLoader.h"
-#include "../Network/menupool.h"
-#include "../Network/netgame.h"
-#include "../Scripts/CustomScript.h"
+#include "../Network/NetGame.h"
+#include "../Network/Pools/MenuPool.h"
 #include "Frontend.h"
 #include "Messages.h"
 
+#include <unordered_map>
+
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include <string>
 
 // the version and the character size, two uint16s
 #define GXT_HEADER_SIZE 4
+#define CUSTOM_TEXT_KEY_LENGTH 7
 #define GXT_TABL_ENTRY_SIZE 12 // a table's 8 byte name and 32-bit offset
 
 struct ChunkHeader
@@ -87,7 +92,7 @@ CText::~CText()
     delete[] m_pData;
 }
 
-bool CText::LoadKeys(s_native FileId, uint32 Size)
+bool CText::LoadKeys(FILE* FileId, uint32 Size)
 {
     delete[] m_pKeys;
     m_NumKeys = Size / sizeof(CKeyEntry);
@@ -96,7 +101,7 @@ bool CText::LoadKeys(s_native FileId, uint32 Size)
     return CFileMgr::Read(FileId, (char*)m_pKeys, BytesToRead) == BytesToRead;
 }
 
-bool CText::LoadData(s_native FileId, uint32 Size)
+bool CText::LoadData(FILE* FileId, uint32 Size)
 {
     delete[] m_pData;
     m_pData = new char[Size + 1];
@@ -129,15 +134,15 @@ static const char* GetLanguageFile()
     switch (FrontEndMenuManager.m_PrefsLanguage)
     {
         case LANGUAGE_FRENCH:
-            return "FRENCH.GXT";
+            return "TEXT\\FRENCH.GXT";
         case LANGUAGE_GERMAN:
-            return "GERMAN.GXT";
+            return "TEXT\\GERMAN.GXT";
         case LANGUAGE_ITALIAN:
-            return "ITALIAN.GXT";
+            return "TEXT\\ITALIAN.GXT";
         case LANGUAGE_SPANISH:
-            return "SPANISH.GXT";
+            return "TEXT\\SPANISH.GXT";
         default:
-            return "AMERICAN.GXT";
+            return "TEXT\\AMERICAN.GXT";
     }
 }
 
@@ -145,14 +150,12 @@ void CText::Load()
 {
     Unload();
 
-    CFileMgr::SetDir("TEXT");
-
     const char* pFilename = GetLanguageFile();
-    s_native FileId = CFileMgr::OpenFile(pFilename, "rb");
+    FILE* FileId = CFileMgr::OpenFile(pFilename, "rb");
     // an install without this language's file has english at least
     if (!FileId && FrontEndMenuManager.m_PrefsLanguage != LANGUAGE_ENGLISH)
     {
-        pFilename = "AMERICAN.GXT";
+        pFilename = "TEXT\\AMERICAN.GXT";
         FileId = CFileMgr::OpenFile(pFilename, "rb");
     }
 
@@ -193,14 +196,12 @@ void CText::Load()
         if (!bKeysLoaded || !bDataLoaded)
         {
             // no texts at all, keys without their texts point nowhere
-            CFileMgr::LogError("text file is broken: TEXT\\%s", pFilename);
+            CFileMgr::LogError("text file is broken: %s", pFilename);
             Unload();
         }
 
         CFileMgr::CloseFile(FileId);
     }
-
-    CFileMgr::SetDir("");
 }
 
 void CText::Unload()
@@ -215,6 +216,31 @@ void CText::Unload()
     m_pData = NULL;
 }
 
+static std::unordered_map<std::string, std::string> s_CustomTexts;
+
+static std::string CustomKey(const char* pKey)
+{
+    std::string key;
+    for (const char* p = pKey; *p && key.size() < CUSTOM_TEXT_KEY_LENGTH; p++)
+        key.push_back((char)toupper((uint8)*p));
+    return key;
+}
+
+void CText::SetCustom(const char* pKey, const char* pText)
+{
+    s_CustomTexts[CustomKey(pKey)] = pText;
+}
+
+void CText::RemoveCustom(const char* pKey)
+{
+    s_CustomTexts.erase(CustomKey(pKey));
+}
+
+void CText::ClearCustom()
+{
+    s_CustomTexts.clear();
+}
+
 char* CText::Get(const char* Ident)
 {
     // mod loader: its menu's ML_ texts, no gxt has them
@@ -224,9 +250,13 @@ char* CText::Get(const char* Ident)
     if (Ident[0] == ' ' || Ident[0] == 0)
         return EmptyText();
 
-    // cleo's texts: cleo_text's fxt and the scripts' own, its hook went ahead of the rest
-    if (const char* pCleoText = CCustomScripts::GetText(Ident))
-        return (char*)pCleoText;
+    // the plugins': cleo's hook went ahead of the rest
+    if (!s_CustomTexts.empty())
+    {
+        auto it = s_CustomTexts.find(CustomKey(Ident));
+        if (it != s_CustomTexts.end())
+            return &it->second[0];
+    }
 
     // mod loader: the mods' fxt texts, ahead of sa-mp's as the original's text hook went in after sa-mp's
     if (const char* pFxtText = CModFiles::GetText(Ident))
@@ -242,4 +272,39 @@ char* CText::Get(const char* Ident)
     if (char* pText = Search(Ident))
         return pText;
     return EmptyText();
+}
+
+// the primary languages of the ids GetLanguageIds gives, windows' own
+#define LANGID_GERMAN 0x07
+#define LANGID_SPANISH 0x0a
+#define LANGID_FRENCH 0x0c
+#define LANGID_ITALIAN 0x10
+
+static int8 LanguageFromId(uint16_t id)
+{
+    switch (id & 0x3ff)
+    {
+        case LANGID_FRENCH:
+            return LANGUAGE_FRENCH;
+        case LANGID_GERMAN:
+            return LANGUAGE_GERMAN;
+        case LANGID_ITALIAN:
+            return LANGUAGE_ITALIAN;
+        case LANGID_SPANISH:
+            return LANGUAGE_SPANISH;
+        default:
+            return LANGUAGE_ENGLISH;
+    }
+}
+
+void InitialiseLanguage()
+{
+    uint16_t systemId, userId, layoutId;
+    GetLanguageIds(&systemId, &userId, &layoutId);
+
+    FrontEndMenuManager.m_PrefsLanguage = LanguageFromId(userId);
+    FrontEndMenuManager.m_PrefsKeyboardLanguage = LanguageFromId(layoutId);
+
+    TheText.Unload();
+    TheText.Load();
 }

@@ -1,13 +1,13 @@
 // the game's variables and functions scripts reached by address in the original
-#include "../Core/Camera.h"
-#include "../Core/controllerconfig.h"
+#include "../World/Camera/Camera.h"
+#include "../Peds/Input/ControllerConfig.h"
 #include "../FrontEnd/Radar.h"
-#include "../Network/gangzonepool.h"
-#include "../Network/netgame.h"
+#include "../Network/Pools/GangZonePool.h"
+#include "../Network/NetGame.h"
 #include "../Peds/PlayerPed.h"
 #include "../Scripts/ScriptMemoryGame.h"
 #include "../Vehicles/Vehicle.h"
-#include "../Vehicles/handlingMgr.h"
+#include "../Vehicles/HandlingMgr.h"
 #include "../Weapons/Weapon.h"
 #include "PluginApi.h"
 

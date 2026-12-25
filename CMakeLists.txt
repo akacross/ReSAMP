@@ -53,10 +53,16 @@ set(GTA_SRC_DIR ${CMAKE_SOURCE_DIR}/source)
 
 add_subdirectory(third-party)
 add_subdirectory(source)
+add_subdirectory(tools/imgzst)
+
+include(plugins/plugin.cmake)
+add_subdirectory(plugins/cleo)
+add_subdirectory(plugins/sampfuncs)
+# built and put next to the game with it
+add_dependencies(gta_sa cleo sampfuncs)
 
 # luajit, so moonloader, is x64 windows and linux only
 if(TARGET luajit)
 	add_subdirectory(plugins/moonloader)
-	# built and put next to the game with it
 	add_dependencies(gta_sa moonloader)
 endif()

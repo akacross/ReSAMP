@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Core/dma.h"
+#include "../Core/_types.h"
 
 #include <stddef.h>
 
@@ -21,8 +21,8 @@ class CText
     int32 m_NumKeys = 0;
     char* m_pData = NULL;
 
-    bool LoadKeys(s_native FileId, uint32 Size);
-    bool LoadData(s_native FileId, uint32 Size);
+    bool LoadKeys(FILE* FileId, uint32 Size);
+    bool LoadData(FILE* FileId, uint32 Size);
     char* Search(const char* pKey);
 
 public:
@@ -31,8 +31,15 @@ public:
     void Unload();
     // an empty string when there's no such text
     char* Get(const char* Ident);
+
+    // the plugins' own, ahead of the gxt. Keys are cut to 7 characters, in any case
+    void SetCustom(const char* pKey, const char* pText);
+    void RemoveCustom(const char* pKey);
+    void ClearCustom();
 };
 
 extern CText TheText;
 extern char gGxtString[GXT_STRING_LENGTH];
 char* GxtCharToAscii(const char* pInString);
+// the menu's and the keyboard's from the system's, then the texts again
+void InitialiseLanguage();

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../Core/dma.h"
-#include "../Maths/CompressedFloat.h"
-#include "../Maths/Vector.h"
+#include "../Core/Maths/CompressedFloat.h"
+#include "../Core/Maths/Vector.h"
+#include "../Core/_types.h"
 #include "ColBox.h"
 #include "ColLine.h"
 #include "ColSphere.h"
@@ -12,13 +12,6 @@
 class CColTriangle;
 class CColTrianglePlane;
 class CColTriangleBvh;
-
-// a collision record's four-character tag, read as a little-endian word: its version
-#define COL_FILE_TAG_COLL 0x4C4C4F43 // "COLL"
-#define COL_FILE_TAG_COL2 0x324C4F43 // "COL2"
-#define COL_FILE_TAG_COL3 0x334C4F43 // "COL3"
-template <class T>
-class CLink;
 
 // the box, then the sphere
 class CBoundingBox
@@ -131,10 +124,6 @@ public:
     CollisionVector* m_pTriCompressedShadVectorArray;
     CColTriangle* m_pShadTriangleArray;
     CCollisionData();
-    int32 GetNoOfLines()
-    {
-        return m_useDisksNotLines ? 0 : m_nNoOfLines;
-    }
     CColLine& GetLine(int32 index)
     {
         return m_pLineArray[index];
@@ -157,9 +146,7 @@ public:
     void GetShadTrianglePoint(CVector& pt, int32 index) const;
     void CalculateTrianglePlanes();
     void RemoveTrianglePlanes();
-    void SetLinkPtr(CLink<CCollisionData*>* pLink);
-    CLink<CCollisionData*>* GetLinkPtr();
-    // optimisation: the triangles' tree, kept after the link pointer; null with no planes or few triangles
+    // optimisation: the triangles' tree, kept after the planes; null with no planes or few triangles
     CColTriangleBvh* GetTriangleBvh();
     // the count and the sections come right before the triangles here
     int32 GetNoOfColModelSections()
@@ -176,17 +163,17 @@ public:
 class CColModel : public CBoundingBox
 {
 public:
-    uint8 m_level;
+    uint16 m_level; // the col slot, there can be more than 255
     uint8 m_hasCollisionVolumes : 1;
     uint8 m_useSingleAlloc : 1;
     // the constructor sets it and the destructor frees the data only when it's set
     uint8 m_deleteUncompressed : 1;
     CCollisionData* m_pColData;
-    void SetLevel(uint8 level)
+    void SetLevel(uint16 level)
     {
         m_level = level;
     }
-    uint8 GetLevel()
+    uint16 GetLevel()
     {
         return m_level;
     }
@@ -206,4 +193,26 @@ public:
     void CalculateTrianglePlanes();
     void RemoveTrianglePlanes();
     void MakeMultipleAlloc();
+};
+
+// a col model as one test takes it: a test with other bounds, or with other or no lines or triangles, sets them here and
+// not in the model, which all the entities of it share
+class CColModelView : public CBoundingBox
+{
+public:
+    CCollisionData* m_pColData;
+    int32 m_nNoOfTriangles;
+    // or disks
+    int32 m_nNoOfLines;
+    const CColLine* m_pLineArray;
+
+    CColModelView(CColModel& colModel) : CBoundingBox(colModel), m_pColData(colModel.m_pColData), m_nNoOfTriangles(0), m_nNoOfLines(0), m_pLineArray(NULL)
+    {
+        if (m_pColData)
+        {
+            m_nNoOfTriangles = m_pColData->m_nNoOfTriangles;
+            m_nNoOfLines = m_pColData->m_nNoOfLines;
+            m_pLineArray = m_pColData->m_pLineArray;
+        }
+    }
 };

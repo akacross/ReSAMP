@@ -1,27 +1,26 @@
 #include "../Animation/AnimBlendClumpData.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Collision/ColPoint.h"
-#include "../Task/TaskAttack.h"
 #include "Ped.h"
+#include "Tasks/TaskAttack.h"
 
-#include <stdio.h>
 // for KillPedWithCar
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Audio/PC/GlobalSpeechContexts.h"
+#include "../Audio/GameAudioEvents.h"
+#include "../Audio/GlobalSpeechContexts.h"
 #include "../Collision/ColModel.h"
 #include "../Core/General.h"
-#include "../Core/Pad.h"
+#include "../Core/Maths/Maths.h"
 #include "../Core/Timer.h"
-#include "../Event/Events.h"
-#include "../Maths/Maths.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../RwStuff/handy.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/World/VisibilityPlugins.h"
 #include "../Vehicles/Automobile.h"
+#include "../Vehicles/HandlingMgr.h"
 #include "../Vehicles/Vehicle.h"
-#include "../Vehicles/handlingMgr.h"
+#include "Events/Events.h"
+#include "Input/Pad.h"
 #include "PedIntelligence.h"
-#include "player.h"
+#include "Player.h"
 
 rw::Clump* pNastyClump;
 // nothing reads these two arrays
@@ -75,10 +74,7 @@ rw::Frame* RecurseFrameChildrenToCloneCB(rw::Frame* pFrame, void* pData)
 void CPed::RemoveBodyPart(int32 index, int8 dirn)
 {
     if (m_aPedFrames[index]->pFrame == NULL)
-    {
-        printf("Trying to remove ped component");
         return;
-    }
 
     m_nPedFlags.bRemoveHead = true;
     m_nLimbRemoveIndex = index;

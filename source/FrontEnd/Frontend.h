@@ -1,16 +1,16 @@
 #pragma once
 
 #include "../Core/Timer.h"
-#include "../Core/dma.h"
-#include "../Renderer/color.h"
+#include "../Core/_types.h"
+#include "../Renderer/Color.h"
 
 inline uint32 GETTIMEINMILLISECONDS()
 {
     return CTimer::GetCurrentTimeInPauseMode();
 }
 
-#include "../Core/controllerconfig.h"
-#include "../Renderer/sprite2d.h"
+#include "../Peds/Input/ControllerConfig.h"
+#include "../Renderer/Sprite2d.h"
 
 class CRect;
 
@@ -350,7 +350,7 @@ public:
     // InOptionsMenu: DrawStandardMenus tests it with SCR_MAP, the current option and the warning screens.
     bool InOptionsMenu;            // CRadar::LimitToMap reads it
     int32 m_PrefsKeyboardLanguage; // a LANGUAGE
-    int8 m_PrefsLanguage;          // CFont::SetScaleLang reads it
+    int8 m_PrefsLanguage;          // SetFontScaleLang reads it
     int8 m_previousLanguage;
     bool LoadedLanguage;
     int32 ListSelection;
@@ -453,6 +453,7 @@ public:
     void DrawStandardMenus(bool DrawingCurrentScreen);
     void DrawBackground();
     void CalculateMapLimits(float* pTop, float* pBottom, float* pLeft, float* pRight);
+    void SetFontScaleLang(float fWidth, float fHeight);
     void DrawWindow(const CRect& Rectangle, const char* Header, uint8 FadedAmount, CRGBA colour, uint8 swirls, bool background);
     void DrawFrontEnd();
     void Process();

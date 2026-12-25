@@ -1,20 +1,20 @@
 // gta_sa.exe 1.0's addresses for the scripts (ScriptMemoryGame.h)
 #include "ScriptMemoryGame.h"
 
-#include "../Control/entryexits.h"
-#include "../Core/Camera.h"
-#include "../Core/Pad.h"
-#include "../Core/controllerconfig.h"
+#include "../World/EntryExits.h"
+#include "../World/Camera/Camera.h"
+#include "../Peds/Input/Pad.h"
+#include "../Peds/Input/ControllerConfig.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
+#include "../World/World.h"
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/Hud.h"
 #include "../FrontEnd/HudColour.h"
 #include "../FrontEnd/Radar.h"
-#include "../Peds/player.h"
-#include "../Renderer/specialfx.h"
+#include "../Peds/Player.h"
+#include "../Renderer/World/Effects/SpecialFX.h"
 #include "../Weapons/Weapon.h"
-#include "script.h"
+#include "Script.h"
 
 #include <string.h>
 

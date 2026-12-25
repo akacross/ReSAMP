@@ -4,79 +4,78 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/AnimManagerData.h"
 #include "../Animation/RpAnimBlend.h"
-#include "../Audio/AEPedAudioEntity.h"
 #include "../Audio/AudioEngine.h"
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Audio/PC/GlobalSpeechContexts.h"
-#include "../Clothes/clothes.h"
+#include "../Audio/Entities/AEPedAudioEntity.h"
+#include "../Audio/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColPoint.h"
 #include "../Collision/ColTriangle.h"
 #include "../Collision/Collision.h"
 #include "../Collision/SurfaceTable.h"
 #include "../Collision/TempColModels.h"
-#include "../Control/pathfind.h"
-#include "../Core/Camera.h"
-#include "../Core/Game.h"
 #include "../Core/General.h"
 #include "../Core/KeyGen.h"
-#include "../Core/Pad.h"
-#include "../Core/Pools.h"
-#include "../Core/Stats.h"
+#include "../Core/Maths/Maths.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Effects/Fire.h"
-#include "../Effects/fx.h"
-#include "../Effects/fxManager.h"
-#include "../Effects/fxSystem.h"
-#include "../Effects/fxUtils.h"
-#include "../Event/EventGroup.h"
-#include "../Event/Events.h"
 #include "../FrontEnd/Radar.h"
-#include "../Maths/Maths.h"
+#include "../ModelInfo/HierarchyIds.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/PedModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../Network/netgame.h"
-#include "../Objects/Object.h"
-#include "../Objects/ObjectData.h"
-#include "../Renderer/HierarchyIds.h"
-#include "../Renderer/PostEffects.h"
-#include "../Renderer/RealTimeShadow.h"
-#include "../Renderer/RtShadows.h"
-#include "../Renderer/Shadows.h"
-#include "../Renderer/Streaming.h"
-#include "../Renderer/TimeCycle.h"
-#include "../Renderer/specialfx.h"
-#include "../Renderer/weather.h"
-#include "../Renderer/windmodifiers.h"
-#include "../Renderer/zonecull.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../RwStuff/handy.h"
-#include "../Task/TaskAnims.h"
-#include "../Task/TaskAttack.h"
-#include "../Task/TaskBasic.h"
-#include "../Task/TaskCar.h"
-#include "../Task/TaskCarUtils.h"
-#include "../Task/TaskJumpFall.h"
-#include "../Task/TaskPlayer.h"
-#include "../Task/TaskSecondary.h"
-#include "../Task/TaskTypes.h"
+#include "../Network/NetGame.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/World/Effects/Fx.h"
+#include "../Renderer/World/Effects/FxManager.h"
+#include "../Renderer/World/Effects/FxSystem.h"
+#include "../Renderer/World/Effects/FxUtils.h"
+#include "../Renderer/World/Effects/SpecialFX.h"
+#include "../Renderer/World/PostEffects.h"
+#include "../Renderer/World/RealTimeShadow.h"
+#include "../Renderer/World/RtShadows.h"
+#include "../Renderer/World/Shadows.h"
+#include "../Renderer/World/VisibilityPlugins.h"
 #include "../Vehicles/Automobile.h"
 #include "../Vehicles/Bike.h"
 #include "../Vehicles/Bmx.h"
 #include "../Vehicles/Floater.h"
 #include "../Vehicles/Vehicle.h"
-#include "../Vehicles/WaterLevel.h"
 #include "../Weapons/Weapon.h"
 #include "../Weapons/WeaponInfo.h"
-#include "PedIK.h"
+#include "../World/Camera/Camera.h"
+#include "../World/Fire.h"
+#include "../World/Game.h"
+#include "../World/Objects/Object.h"
+#include "../World/Objects/ObjectData.h"
+#include "../World/PathFind.h"
+#include "../World/Pools.h"
+#include "../World/Streaming/Streaming.h"
+#include "../World/Water/WaterLevel.h"
+#include "../World/Weather/TimeCycle.h"
+#include "../World/Weather/Weather.h"
+#include "../World/Weather/WindModifiers.h"
+#include "../World/World.h"
+#include "../World/ZoneCull.h"
+#include "Clothes/Clothes.h"
+#include "Events/EventGroup.h"
+#include "Events/Events.h"
+#include "IK/PedIK.h"
+#include "Input/Pad.h"
 #include "PedIntelligence.h"
+#include "PedPlacement.h"
 #include "PedSpecialActions.h"
+#include "Player.h"
 #include "PlayerPed.h"
-#include "pedplacement.h"
-#include "player.h"
+#include "Stats.h"
+#include "Tasks/TaskAnims.h"
+#include "Tasks/TaskAttack.h"
+#include "Tasks/TaskBasic.h"
+#include "Tasks/TaskCar.h"
+#include "Tasks/TaskCarUtils.h"
+#include "Tasks/TaskJumpFall.h"
+#include "Tasks/TaskPlayer.h"
+#include "Tasks/TaskSecondary.h"
+#include "Tasks/TaskTypes.h"
 
 #include <tracy/Tracy.hpp>
 
@@ -116,8 +115,6 @@ static const float FALL_HURT_MULT_H = 100.0f;
 static const float FALL_HURT_MULT_V = 400.0f;
 static const float FALL_HURT_SPEED_DIE = -0.6f;
 const float BIKE_RIDING_SKILL_LIMIT = 1000.0f;
-
-#include "../Core/Main.h"
 
 static CColPoint aTempPedColPts[MAX_COLLISION_POINTS];
 
@@ -438,7 +435,7 @@ bool CPed::CanSeeEntity(CEntity* pEntity, float viewAngle)
 {
     float fViewAngle, fHeadingAngle, AngleDiff;
 
-    fViewAngle = DEGTORAD(CGeneral::GetAngleBetweenPoints(pEntity->GetPosition().x, pEntity->GetPosition().y, GetPosition().x, GetPosition().y));
+    fViewAngle = DEGTORAD(CMaths::GetAngleBetweenPoints(pEntity->GetPosition().x, pEntity->GetPosition().y, GetPosition().x, GetPosition().y));
     if (fViewAngle > TWOPI)
     {
         fViewAngle -= TWOPI;
@@ -862,8 +859,8 @@ void CPed::CalculateNewVelocity()
         fBestHeading = m_fDesiredHeading;
 
         fMaxHeadingChange = DEGTORAD(m_fHeadingChangeRate) * CTimer::GetTimeStep();
-        m_fCurrentHeading = CGeneral::LimitRadianAngle(m_fCurrentHeading);
-        fBestHeading = CGeneral::LimitRadianAngle(fBestHeading);
+        m_fCurrentHeading = CMaths::LimitRadianAngle(m_fCurrentHeading);
+        fBestHeading = CMaths::LimitRadianAngle(fBestHeading);
 
         if (m_fCurrentHeading + PI < fBestHeading)
             fBestHeading -= TWOPI;
@@ -1479,50 +1476,43 @@ int32 CPed::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoints)
     if (pEntity->GetIsTypeVehicle() && ((CVehicle*)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
         bProcessingBoat = true;
 
+    // without the lines the bounds are the model's, with them they grow to hold them
+    CColModelView pedView(*pPedCol);
+    CColLine aLegLines[2] = {pColData->m_pLineArray[0], pColData->m_pLineArray[1]};
+
     if (!m_nPhysicalFlags.bSkipLineCol && !m_nPhysicalFlags.bHalfSpeedCollision && !m_nPhysicalFlags.bForceHitReturnFalse && !m_pAttachToEntity && !pEntity->GetIsTypePed())
     {
         if (!GetCollisionProcessed())
             SetCollisionProcessed(true);
 
-        pColData->m_pLineArray[0].m_vecStart.z = 0.0f;
-        pColData->m_pLineArray[0].m_vecEnd.z = -1.0f;
+        aLegLines[0].m_vecStart.z = 0.0f;
+        aLegLines[0].m_vecEnd.z = -1.0f;
         bDoLegLine = true;
 
         if (GetWasStanding())
-            pColData->m_pLineArray[0].m_vecEnd.z += fGroundColLineOffset;
+            aLegLines[0].m_vecEnd.z += fGroundColLineOffset;
 
         fTopOfCol = pColData->m_pSphereArray[2].m_vecCentre.z + pColData->m_pSphereArray[2].m_fRadius;
         if (m_nPedFlags.bCheckColAboveHead)
         {
             float fDistGroundToCol = 1.0f + (pColData->m_pSphereArray[0].m_vecCentre.z - pColData->m_pSphereArray[0].m_fRadius);
 
-            pColData->m_pLineArray[1].m_vecStart.z = fTopOfCol;
-            pColData->m_pLineArray[1].m_vecStart.z -= fDistGroundToCol;
-            pColData->m_pLineArray[1].m_vecEnd.z = fTopOfCol;
-            pColData->m_pLineArray[1].m_vecEnd.z += fDistGroundToCol;
-        }
+            aLegLines[1].m_vecStart.z = fTopOfCol;
+            aLegLines[1].m_vecStart.z -= fDistGroundToCol;
+            aLegLines[1].m_vecEnd.z = fTopOfCol;
+            aLegLines[1].m_vecEnd.z += fDistGroundToCol;
 
-        if (m_nPedFlags.bCheckColAboveHead)
-        {
-            pColData->m_nNoOfLines = 2;
-            pPedCol->SetBoundRadius(pColData->m_pLineArray[1].m_vecEnd.z);
-            pPedCol->SetBoundBoxMaxZ(pColData->m_pLineArray[1].m_vecEnd.z);
-            pPedCol->SetBoundBoxMinZ(pColData->m_pLineArray[0].m_vecEnd.z);
+            pedView.m_nNoOfLines = 2;
+            pedView.SetBoundRadius(aLegLines[1].m_vecEnd.z);
+            pedView.SetBoundBoxMaxZ(aLegLines[1].m_vecEnd.z);
         }
         else
         {
-            pColData->m_nNoOfLines = 1;
-            pPedCol->SetBoundRadius(CMaths::Abs(pColData->m_pLineArray[0].m_vecEnd.z));
-            pPedCol->SetBoundBoxMaxZ(0.95f);
-            pPedCol->SetBoundBoxMinZ(pColData->m_pLineArray[0].m_vecEnd.z);
+            pedView.m_nNoOfLines = 1;
+            pedView.SetBoundRadius(CMaths::Abs(aLegLines[0].m_vecEnd.z));
         }
-    }
-    else
-    {
-        pColData->m_nNoOfLines = 0;
-        pPedCol->SetBoundRadius(1.0f);
-        pPedCol->SetBoundBoxMaxZ(0.95f);
-        pPedCol->SetBoundBoxMinZ(-1.0f);
+        pedView.SetBoundBoxMinZ(aLegLines[0].m_vecEnd.z);
+        pedView.m_pLineArray = aLegLines;
     }
 
     bool bGetAllCollisions = false;
@@ -1530,16 +1520,11 @@ int32 CPed::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoints)
         bGetAllCollisions = true;
 
     int32 nNoOfCollisions =
-        CCollision::ProcessColModels(GetMatrix(), *pPedCol, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, aLegColPoints, aLegLineRatios, bGetAllCollisions);
+        CCollision::ProcessColModels(GetMatrix(), pedView, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, aLegColPoints, aLegLineRatios, bGetAllCollisions);
     float fOldZPos = GetMatrix().GetTranslate().z;
 
     if (bDoLegLine)
     {
-        pColData->m_nNoOfLines = 0;
-        pPedCol->SetBoundRadius(1.0f);
-        pPedCol->SetBoundBoxMinZ(-1.0f);
-        pPedCol->SetBoundBoxMaxZ(0.95f);
-
         if (aLegLineRatios[0] < 1.0f)
         {
             if (!GetIsStanding() || GetMatrix().GetTranslate().z < aLegColPoints[0].GetPosition().z + 1.0f ||
@@ -1690,7 +1675,7 @@ int32 CPed::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoints)
             m_vecMoveSpeed.z = 0.0f;
             SetIsStanding(true);
 
-            if (GetMatrix().GetTranslate().z > fOldZPos + 0.1f && pColData->m_nNoOfLines == 0 && IsPlayer())
+            if (GetMatrix().GetTranslate().z > fOldZPos + 0.1f && IsPlayer())
                 nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), *pPedCol, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, NULL, NULL, false);
         }
         else
@@ -1872,10 +1857,7 @@ static void particleProduceFootDust(CPed* ThePed, const CVector& Position, float
             speed.y = CGeneral::GetRandomNumberInRange(-FOOTDUST_VAR_SPEED, FOOTDUST_VAR_SPEED);
             speed.z = 0.0f;
 
-            if (!g_bUsingAnimViewer)
-            {
-                g_fx.m_fxSysSmoke2->AddParticle((rw::V3d*)&pos, (rw::V3d*)&speed, 0.0f, &fxMults, FX_NO_ZROT, FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT, false);
-            }
+            g_fx.m_fxSysSmoke2->AddParticle((rw::V3d*)&pos, (rw::V3d*)&speed, 0.0f, &fxMults, FX_NO_ZROT, FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT, false);
         }
     }
 }
@@ -3847,8 +3829,8 @@ void CPed::PositionAttachedPed()
                 break;
         }
 
-        fAttachedHeading = CGeneral::LimitRadianAngle(fAttachedHeading);
-        m_fCurrentHeading = CGeneral::LimitRadianAngle(m_fCurrentHeading);
+        fAttachedHeading = CMaths::LimitRadianAngle(fAttachedHeading);
+        m_fCurrentHeading = CMaths::LimitRadianAngle(m_fCurrentHeading);
 
         float fHeadingDiff = m_fCurrentHeading - fAttachedHeading;
 
@@ -3862,7 +3844,7 @@ void CPed::PositionAttachedPed()
         else if (fHeadingDiff < -m_fAttachHeadingLimit)
             m_fCurrentHeading = fAttachedHeading - m_fAttachHeadingLimit;
 
-        m_fCurrentHeading = CGeneral::LimitRadianAngle(m_fCurrentHeading);
+        m_fCurrentHeading = CMaths::LimitRadianAngle(m_fCurrentHeading);
     }
 
     Matrix2.SetRotateZ(m_fCurrentHeading - fEntHeading);

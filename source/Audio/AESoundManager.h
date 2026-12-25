@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Core/dma.h"
-#include "../Maths/Vector.h"
+#include "../Core/Maths/Vector.h"
+#include "../Core/_types.h"
 #include "AEBasicDefinitions.h"
 
 class CAEAudioEntity;
@@ -56,6 +56,9 @@ public:
     float m_fDistanceFromCameraLastFrame;
     float m_Doppler;
     uint8 m_FrameDelay;
+    int32 m_nDelay;  // the ms before it starts, a far sound's way to the camera
+    float m_fGainHF; // the high frequencies left, 1 for all of them
+    bool m_bOutside; // a front end sound of something out in the world, a car's cabin muffles it
     uint16 m_Environment;
     uint16 m_bCurrentlyInUse;
     uint16 m_bAudioHardwareAware;
@@ -142,6 +145,34 @@ public:
     void SetFrameDelay(uint8 frameDelay)
     {
         m_FrameDelay = frameDelay;
+    }
+    int32 GetDelay()
+    {
+        return m_nDelay;
+    }
+    void SetDelay(int32 delay)
+    {
+        m_nDelay = delay;
+    }
+    float GetGainHF()
+    {
+        return m_fGainHF;
+    }
+    void SetGainHF(float gainHF)
+    {
+        m_fGainHF = gainHF;
+    }
+    bool GetOutside()
+    {
+        return m_bOutside;
+    }
+    void SetOutside(bool outside)
+    {
+        m_bOutside = outside;
+    }
+    bool HasStarted()
+    {
+        return m_FrameDelay == 0 && m_nDelay == 0;
     }
     float GetRelativeFrequency()
     {
@@ -300,6 +331,9 @@ class CAESoundManager
     // one past the last sound in use when the service started, or requested since
     int16 m_nSoundsInUseEnd;
 
+    // how much the player is in a closed car, 0 to 1
+    float m_fInCar;
+
     void UpdateOcclusion(int16 TimeElapsed);
 
 public:
@@ -310,7 +344,8 @@ public:
     void Service();
     void Reset();
     void PauseManually(bool On);
-    CAESound* RequestNewSound(CAESound* pRequestedSound);
+    // it starts after the delay, in ms
+    CAESound* RequestNewSound(CAESound* pRequestedSound, int32 nDelay = 0);
     int16 AreSoundsPlayingInBankSlot(int16 BankSlotID);
     int16 AreSoundsOfThisEventPlayingForThisEntity(int16 nAudioEvent, CAEAudioEntity* pAudioEntity);
     int16 AreSoundsOfThisEventPlayingForThisEntityAndPhysical(int16 nAudioEvent, CAEAudioEntity* pAudioEntity, CPhysical* pPhysical);

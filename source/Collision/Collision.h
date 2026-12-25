@@ -1,14 +1,14 @@
 #pragma once
 
-#include "../Core/Game.h"
-#include "../Core/dma.h"
-#include "../Maths/CompressedFloat.h"
-#include "../Templates/LinkList.h"
+#include "../Core/Maths/CompressedFloat.h"
+#include "../Core/_types.h"
+#include "../World/Game.h"
 
 class CColLine;
 class CColPoint;
 class CMatrix;
 class CColModel;
+class CColModelView;
 class CColBox;
 class CColPoint;
 class CColSphere;
@@ -38,10 +38,8 @@ class CVehicle;
 #define COL_CACHE_TRI_FRONT_END 0x7fff
 // gpMadeInvisibleEntities' size: the peds (and what they hold) the camera hides
 #define MAX_MADE_INVISIBLE_ENTITIES 10
-// CCollision::ms_colModelCache's links
-#define COL_MODEL_CACHE_SIZE 50
 
-// CCollision::ProcessColModels' static lists: model A's lines and spheres, and the volumes of each model that the
+// CCollision::ProcessColModels' lists: model A's lines and spheres, and the volumes of each model that the
 // other's bounding sphere touches (the triangle lists stop one short of their size)
 #define MAX_COLMODEL_TEST_SPHERES 128
 #define MAX_COLMODEL_TEST_LINES 16
@@ -90,12 +88,7 @@ public:
     static bool bCamCollideWithBuildings;
     static bool bCamCollideWithPeds;
     static float relVelCamCollisionVehiclesSqr;
-    static uint32 ms_iProcessLineNumCrossings;
 
-protected:
-    static CLinkList<CCollisionData*> ms_colModelCache;
-
-public:
     static void Init();
     static void Shutdown();
     static void CalculateTrianglePlanes(CColModel* pModel);
@@ -107,7 +100,6 @@ public:
     static bool ProcessSphereBox(const CColSphere& sphere, const CColBox& box, CColPoint& colPoint, float& fDistanceSqr);
     static bool TestSphereTriangle(const CColSphere& sphere, const CollisionVector* aVectors, const CColTriangle& triangle, const CColTrianglePlane& plane);
     static bool ProcessLineSphere(const CColLine& line, const CColSphere& sphere, CColPoint& colPoint, float& fCollisionRatio);
-    static bool TestLineBox_DW(const CColLine& line, const CBox& box);
     static bool TestLineBox(const CColLine& line, const CBox& box);
     static bool ProcessLineBox(const CColLine& line, const CColBox& box, CColPoint& colPoint, float& fCollisionRatio);
     static bool TestLineTriangle(const CColLine& line, const CollisionVector* aVectors, const CColTriangle& triangle, const CColTrianglePlane& plane);
@@ -121,12 +113,14 @@ public:
     static float DistToLineSqr(const CVector* pVecStart, const CVector* pVecEnd, const CVector* pPoint);
     static bool CheckCameraCollisionBuildings(int32 X, int32 Y, CColBox* pBox, CColSphere* pSph, CColSphere* pA, CColSphere* pB);
     static bool TestLineOfSight(const CColLine& line, const CMatrix& mat, CColModel& colModel, bool bSeeThroughStuff, bool bShootThroughStuff);
+    // fGrowth widens the model's bound box and spheres for this test
     static bool ProcessLineOfSight(const CColLine& line, const CMatrix& mat, CColModel& colModel, CColPoint& colPoint, float& fCollisionRatio, bool bSeeThroughStuff,
-                                   bool bShootThroughStuff);
+                                   bool bShootThroughStuff, float fGrowth = 0.0f);
     static bool ProcessVerticalLine(const CColLine& Line, const CMatrix& mat, CColModel& colModel, CColPoint& colPoint, float& fCollisionRatio, bool bSeeThroughStuff,
                                     bool bShootThroughStuff, CStoredCollPoly* pStoredPoly);
-    static int32 ProcessColModels(const CMatrix& matA, CColModel& colModelA, const CMatrix& matB, CColModel& colModelB, CColPoint* aColPoints, CColPoint* aLineColPoints,
-                                  float* aLineRatios, bool bReturnAllCollisions);
+    // changes neither model, but for the disks of a monster truck as A, which are moved to their ratios
+    static int32 ProcessColModels(const CMatrix& matA, const CColModelView& colModelA, const CMatrix& matB, const CColModelView& colModelB, CColPoint* aColPoints,
+                                  CColPoint* aLineColPoints, float* aLineRatios, bool bReturnAllCollisions);
     static bool CameraConeCastVsWorldCollision(CColSphere* pA, CColSphere* pB, float* pDist, float minDist);
     static bool CheckCameraCollisionObjects(int32 X, int32 Y, CColBox* pBox, CColSphere* pSph, CColSphere* pA, CColSphere* pB);
     static bool CheckCameraCollisionVehicles(int32 X, int32 Y, CColBox* pBox, CColSphere* pSph, CColSphere* pA, CColSphere* pB, CVector* pMyVel);

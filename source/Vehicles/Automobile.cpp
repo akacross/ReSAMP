@@ -2,9 +2,7 @@
 #include "../Scripts/ScriptMemoryGame.h"
 
 #include "../Audio/AudioEngine.h"
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Audio/PC/GlobalSpeechContexts.h"
-#include "../Collision/ColData.h"
+#include "../Audio/GameAudioEvents.h"
 #include "../Collision/ColLine.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColPoint.h"
@@ -12,55 +10,54 @@
 #include "../Collision/ColTriangle.h"
 #include "../Collision/Collision.h"
 #include "../Collision/SurfaceTable.h"
-#include "../Control/gamelogic.h"
-#include "../Control/garages.h"
-#include "../Core/Camera.h"
 #include "../Core/General.h"
-#include "../Core/Pad.h"
-#include "../Core/Pools.h"
-#include "../Core/PtrList.h"
-#include "../Core/Stats.h"
+#include "../Core/Maths/Maths.h"
+#include "../Core/MemoryMgr.h"
+#include "../Core/Templates/PtrList.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Effects/Fire.h"
-#include "../Effects/fx.h"
-#include "../Effects/fxManager.h"
-#include "../Effects/fxSystem.h"
-#include "../Effects/fxUtils.h"
-#include "../Event/EventGroup.h"
-#include "../Event/Events.h"
-#include "../Maths/Maths.h"
 #include "../ModelInfo/ClumpModelInfo.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../Network/vehiclepool.h"
-#include "../Objects/DummyObject.h"
+#include "../Network/Pools/VehiclePool.h"
+#include "../Peds/Events/EventGroup.h"
+#include "../Peds/Events/Events.h"
+#include "../Peds/Input/Pad.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Peds/Player.h"
 #include "../Peds/PlayerPed.h"
-#include "../Peds/player.h"
-#include "../Renderer/Coronas.h"
-#include "../Renderer/RtShadows.h"
-#include "../Renderer/Shadows.h"
-#include "../Renderer/Streaming.h"
-#include "../Renderer/TimeCycle.h"
-#include "../Renderer/color.h"
-#include "../Renderer/glass.h"
-#include "../Renderer/pointlights.h"
-#include "../Renderer/weather.h"
-#include "../Renderer/zonecull.h"
-#include "../RwStuff/MemoryMgr.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../RwStuff/handy.h"
-#include "../Weapons/explosion.h"
+#include "../Peds/Stats.h"
+#include "../Renderer/Color.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/World/Coronas.h"
+#include "../Renderer/World/Effects/Fx.h"
+#include "../Renderer/World/Effects/FxManager.h"
+#include "../Renderer/World/Effects/FxSystem.h"
+#include "../Renderer/World/Effects/FxUtils.h"
+#include "../Renderer/World/PointLights.h"
+#include "../Renderer/World/RtShadows.h"
+#include "../Renderer/World/Shadows.h"
+#include "../Renderer/World/VisibilityPlugins.h"
+#include "../Weapons/Explosion.h"
+#include "../World/Camera/Camera.h"
+#include "../World/Fire.h"
+#include "../World/Garages.h"
+#include "../World/Glass.h"
+#include "../World/Objects/DummyObject.h"
+#include "../World/Pools.h"
+#include "../World/Streaming/Streaming.h"
+#include "../World/Water/WaterLevel.h"
+#include "../World/Weather/TimeCycle.h"
+#include "../World/Weather/Weather.h"
+#include "../World/World.h"
+#include "../World/ZoneCull.h"
 #include "Bike.h"
 #include "Floater.h"
+#include "HandlingMgr.h"
 #include "Heli.h"
 #include "MonsterTruck.h"
 #include "Planes.h"
-#include "WaterLevel.h"
-#include "handlingMgr.h"
 
 #include <tracy/Tracy.hpp>
 
@@ -578,7 +575,7 @@ void CAutomobile::HydraulicControl()
         if (pDriver && pDriver->IsPlayer())
             pPlayerPed = (CPlayerPed*)pDriver;
 
-        if (CGameLogic::GameState != CGameLogic::GAMESTATE_PLAYING)
+        if (CWorld::Players[0].PlayerState != CPlayerInfo::PLAYERSTATE_PLAYING)
             return;
     }
 
@@ -938,7 +935,7 @@ bool CAutomobile::UpdateMovingCollision(float fScriptControl)
     }
     else
     {
-        if (pDriver == NULL || !pDriver->IsPlayer() || CGameLogic::GameState != CGameLogic::GAMESTATE_PLAYING)
+        if (pDriver == NULL || !pDriver->IsPlayer() || CWorld::Players[0].PlayerState != CPlayerInfo::PLAYERSTATE_PLAYING)
             return false;
 
         pPad = ((CPlayerPed*)pDriver)->GetPadFromPlayer();
@@ -2042,9 +2039,7 @@ CPhysical* CAutomobile::SpawnFlyingComponent(int32 index, uint32 type)
     if (pCurrentAtomic == NULL)
         return NULL;
 
-    CPools::GetObjectPool().SetCanDealWithNoMemory(true);
     CObject* pComponent = new CObject();
-    CPools::GetObjectPool().SetCanDealWithNoMemory(false);
 
     if (pComponent == NULL)
         return NULL;
@@ -2417,7 +2412,7 @@ void CAutomobile::ProcessControl()
 
     if (GetVehicleType() == VEHICLE_TYPE_PLANE || GetVehicleType() == VEHICLE_TYPE_HELI)
     {
-        if (AutoPilot.Mission == CAutoPilot::MISSION_PLANE_CRASH_AND_BURN || AutoPilot.Mission == CAutoPilot::MISSION_HELI_CRASH_AND_BURN ||
+        if (DriverlessControl.Mission == CDriverlessControl::MISSION_PLANE_CRASH_AND_BURN || DriverlessControl.Mission == CDriverlessControl::MISSION_HELI_CRASH_AND_BURN ||
             (GetStatus() == STATUS_PLAYER && m_nHealth < VEHICLE_HEALTH_ON_FIRE && m_statusWhenEngineBlown == 2 /* in the air */))
         {
             if (GetStatus() != STATUS_WRECKED)
@@ -3115,7 +3110,7 @@ bool CAutomobile::ProcessAI(uint32& nProcContFlags)
     {
         if (hFlagsLocal & HF_HYDRAULICS_GEOMETRY)
         {
-            if (AutoPilot.Mission != CAutoPilot::MISSION_NONE && pColModel->GetCollisionData() && pColModel->GetCollisionData()->m_nNoOfLines > 0)
+            if (DriverlessControl.Mission != CDriverlessControl::MISSION_NONE && pColModel->GetCollisionData() && pColModel->GetCollisionData()->m_nNoOfLines > 0)
             {
                 m_vecCOM.y = 0.5f * (pColModel->GetCollisionData()->m_pLineArray[0].m_vecStart.y + pColModel->GetCollisionData()->m_pLineArray[1].m_vecStart.y);
                 hFlagsLocal |= HF_NPC_NEUTRAL_HANDLING;
@@ -3238,7 +3233,7 @@ bool CAutomobile::ProcessAI(uint32& nProcContFlags)
             break;
         }
         case STATUS_PHYSICS:
-            CAutoPilot::Process(this);
+            CDriverlessControl::Process(this);
 
             if (m_nVehicleFlags.bIsBeingCarJacked)
             {
@@ -4095,12 +4090,12 @@ void CAutomobile::PreRender()
                         switch (SirenState)
                         {
                             case 0:
-                                CCoronas::RegisterCorona((u_native)this + 21 + SirenNum, this, Red1, Green1, Blue1, 255, SirenCoors, 0.4f, TheCamera.LODDistMultiplier * 150.0f,
+                                CCoronas::RegisterCorona((uintptr_t)this + 21 + SirenNum, this, Red1, Green1, Blue1, 255, SirenCoors, 0.4f, TheCamera.LODDistMultiplier * 150.0f,
                                                          CCoronas::CORONATYPE_SHINYSTAR, CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF,
                                                          CCoronas::TRAIL_OFF, 0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED, false, true);
                                 break;
                             case 2:
-                                CCoronas::RegisterCorona((u_native)this + 21 + SirenNum, this, Red2, Green2, Blue2, 255, SirenCoors, 0.4f, TheCamera.LODDistMultiplier * 150.0f,
+                                CCoronas::RegisterCorona((uintptr_t)this + 21 + SirenNum, this, Red2, Green2, Blue2, 255, SirenCoors, 0.4f, TheCamera.LODDistMultiplier * 150.0f,
                                                          CCoronas::CORONATYPE_SHINYSTAR, CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF,
                                                          CCoronas::TRAIL_OFF, 0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED, false, true);
                                 break;
@@ -4114,7 +4109,7 @@ void CAutomobile::PreRender()
             {
                 CVector offset(0.0f, -0.4f, 0.95f);
                 CVector posWld = GetMatrix() * offset;
-                CCoronas::RegisterCorona((u_native)this + 17, this, CTimeCycle::GetSpriteBrightness() * 100.0f, CTimeCycle::GetSpriteBrightness() * 100.0f, 0, 255, offset, 0.8f,
+                CCoronas::RegisterCorona((uintptr_t)this + 17, this, CTimeCycle::GetSpriteBrightness() * 100.0f, CTimeCycle::GetSpriteBrightness() * 100.0f, 0, 255, offset, 0.8f,
                                          TheCamera.LODDistMultiplier * 150.0f, CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_SIMPLE,
                                          CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED, false, true);
                 CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, posWld, CVector(0.0f, 0.0f, 0.0f), 10.0f, 0.1f, 0.1f, 0.05f, CPointLights::FOGEFF_OFF, true, NULL);
@@ -4125,7 +4120,7 @@ void CAutomobile::PreRender()
             {
                 CVector offset(0.0f, 0.0f, 0.85f);
                 CVector posWld = GetMatrix() * offset;
-                CCoronas::RegisterCorona((u_native)this + 17, this, CTimeCycle::GetSpriteBrightness() * 100.0f, CTimeCycle::GetSpriteBrightness() * 100.0f, 0, 255, offset, 0.8f,
+                CCoronas::RegisterCorona((uintptr_t)this + 17, this, CTimeCycle::GetSpriteBrightness() * 100.0f, CTimeCycle::GetSpriteBrightness() * 100.0f, 0, 255, offset, 0.8f,
                                          TheCamera.LODDistMultiplier * 150.0f, CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_SIMPLE,
                                          CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED, false, true);
                 CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, posWld, CVector(0.0f, 0.0f, 0.0f), 10.0f, 0.1f, 0.1f, 0.05f, CPointLights::FOGEFF_OFF, true, NULL);
@@ -4141,7 +4136,7 @@ void CAutomobile::PreRender()
                                            CPointLights::FOGEFF_OFF, true, NULL);
                 if ((CTimer::GetTimeInMilliseconds() & 256) && DotProduct(GetMatrix().GetForward(), TheCamera.GetForward()) < 0.0f)
                 {
-                    CCoronas::RegisterCorona((u_native)this + 21, this, 0, 0, 255, 255, offset, 0.4f, TheCamera.LODDistMultiplier * 150.0f, CCoronas::CORONATYPE_SHINYSTAR,
+                    CCoronas::RegisterCorona((uintptr_t)this + 21, this, 0, 0, 255, 255, offset, 0.4f, TheCamera.LODDistMultiplier * 150.0f, CCoronas::CORONATYPE_SHINYSTAR,
                                              CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false,
                                              CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED, false, true);
                 }
@@ -4534,9 +4529,9 @@ int32 CAutomobile::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoint
 
     {
         CColModel& ColModel = GetColModel();
-        CCollisionData* pColData = ColModel.GetCollisionData();
 
-        int32 nNoOfLines = pColData->m_nNoOfLines;
+        CColModelView view(ColModel);
+        CColModelView otherView(pEntity->GetColModel());
         int32 nNoOfCollisions = 0;
         int32 nNoOfWheelCollisions = 0;
 
@@ -4560,35 +4555,18 @@ int32 CAutomobile::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoint
 
         if (m_nPhysicalFlags.bHalfSpeedCollision || m_nPhysicalFlags.bSkipLineCol || pEntity->GetIsTypePed() || (m_nModelIndex == -2 && pEntity->GetIsTypeVehicle()))
         {
-            pColData->m_nNoOfLines = 0;
+            view.m_nNoOfLines = 0;
         }
 
-        int32 nNoOfTris = -1;
-        int32 nOtherNoOfTris = -1;
         if (m_pTowingVehicle == pEntity || m_pVehicleBeingTowed == pEntity)
         {
-            nNoOfTris = pColData->m_nNoOfTriangles;
-            pColData->m_nNoOfTriangles = 0;
-            nOtherNoOfTris = pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles;
-            pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles = 0;
+            view.m_nNoOfTriangles = 0;
+            otherView.m_nNoOfTriangles = 0;
         }
 
-        nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), ColModel, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, aAutomobileColPoints, aWheelRatios, false);
+        nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), view, pEntity->GetMatrix(), otherView, aColPoints, aAutomobileColPoints, aWheelRatios, false);
 
-        if (nOtherNoOfTris >= 0)
-        {
-            pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles = nOtherNoOfTris;
-        }
-        if (nNoOfTris >= 0)
-        {
-            pColData->m_nNoOfTriangles = nNoOfTris;
-        }
-
-        if (pColData->m_nNoOfLines == 0)
-        {
-            pColData->m_nNoOfLines = nNoOfLines;
-        }
-        else
+        if (view.m_nNoOfLines != 0)
         {
             for (int32 i = 0; i < MAX_WHEELS; i++)
             {
@@ -5412,34 +5390,6 @@ void CAutomobile::SetTaxiLight(bool State)
     m_nAutomobileFlags.bTaxiLight = State;
 }
 
-void CAutomobile::PlayCarHorn()
-{
-    uint32 r;
-
-    if (IsAlarmActivated())
-    {
-        return;
-    }
-
-    if (m_cHorn != 0)
-    {
-        return;
-    }
-
-    if (m_NoHornCount > 0)
-    {
-        m_NoHornCount--;
-        return;
-    }
-
-    m_NoHornCount = (CGeneral::GetRandomNumber() & 127) + 150;
-
-    r = m_NoHornCount & 7;
-
-    if (r < 4)
-        m_cHorn = 45;
-}
-
 void CAutomobile::ScanForCrimes()
 {
     CVector vecEvent;
@@ -5680,7 +5630,7 @@ void CAutomobile::ProcessAutoBusDoors()
 
 void CAutomobile::TankControl()
 {
-    if (GetStatus() == STATUS_PLAYER && GetModelIndex() == MODEL_RHINO && CGameLogic::GameState == CGameLogic::GAMESTATE_PLAYING) // rhino
+    if (GetStatus() == STATUS_PLAYER && GetModelIndex() == MODEL_RHINO && CWorld::Players[0].PlayerState == CPlayerInfo::PLAYERSTATE_PLAYING) // rhino
     {
         if (pDriver && pDriver->IsPlayer())
         {
@@ -5902,7 +5852,7 @@ void CAutomobile::DoNitroEffect(float keyframeTime)
         if (pHandling->mFlags & MF_DOUBLE_EXHAUST)
             vecLight.x = 0.0f;
         vecLight = GetMatrix() * vecLight - GetMatrix().GetForward() * RT_NITRO_LIGHT_BACK;
-        float fBrightness = CMaths::Abs(keyframeTime) * RtShadowsFlicker((uint32)(u_native)this);
+        float fBrightness = CMaths::Abs(keyframeTime) * RtShadowsFlicker((uint32)(uintptr_t)this);
         CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, vecLight, CVector(0.0f, 0.0f, 0.0f), RT_NITRO_LIGHT_RANGE, RT_NITRO_LIGHT_COLOUR[0] * fBrightness,
                                RT_NITRO_LIGHT_COLOUR[1] * fBrightness, RT_NITRO_LIGHT_COLOUR[2] * fBrightness, CPointLights::FOGEFF_OFF, true, NULL);
     }

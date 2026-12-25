@@ -1,24 +1,24 @@
 #include "Floater.h"
 
 #include "../Audio/AudioEngine.h"
-#include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
-#include "../Core/Camera.h"
 #include "../Core/General.h"
-#include "../Core/Physical.h"
+#include "../Core/Maths/Maths.h"
 #include "../Core/Timer.h"
-#include "../Effects/fx.h"
-#include "../Effects/fxSystem.h"
-#include "../Effects/fxUtils.h"
-#include "../Maths/Maths.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
-#include "../Peds/player.h"
+#include "../Peds/Player.h"
+#include "../Renderer/World/Effects/Fx.h"
+#include "../Renderer/World/Effects/FxSystem.h"
+#include "../Renderer/World/Effects/FxUtils.h"
+#include "../World/Camera/Camera.h"
+#include "../World/Entity/Physical.h"
+#include "../World/Water/WaterLevel.h"
+#include "HandlingMgr.h"
 #include "Vehicle.h"
-#include "WaterLevel.h"
-#include "handlingMgr.h"
 
 float fVolMultiplier = 1.0f;
 
@@ -543,8 +543,8 @@ void cBuoyancy::AddSplashParticles(CPhysical* pPhysical, CVector pos1, CVector p
             CPed* pPed = (CPed*)pPhysical;
 
             CVector forward = pPhysical->GetMatrix().GetForward();
-            float angle = CGeneral::GetAngleBetweenPoints(forward.x, forward.y, 0.0f, 0.0f);
-            angle = 180.0f + CGeneral::LimitAngle(angle);
+            float angle = CMaths::GetAngleBetweenPoints(forward.x, forward.y, 0.0f, 0.0f);
+            angle = 180.0f + CMaths::LimitAngle(angle);
 
             FxPrtMult_c fxMultsWake(1.0f, 1.0f, 1.0f, 0.2f, 0.4f, 0.0f, 0.5f);
             CVector velWake(0.0f, 0.0f, 0.0f);

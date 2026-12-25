@@ -3,35 +3,31 @@
 // the settings file's version, the first thing CMenuManager::SaveSettings writes
 const int32 SETTINGS_FILE_VERSION = 6;
 
+#include "../App/App.h"
+#include "../App/Skeleton.h"
 #include "../Audio/AudioEngine.h"
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Core/Camera.h"
-#include "../Core/Debug.h"
+#include "../Audio/GameAudioEvents.h"
 #include "../Core/FileMgr.h"
-#include "../Core/Game.h"
-#include "../Core/Main.h"
-#include "../Core/Pad.h"
-#include "../Core/Stats.h"
+#include "../Core/Maths/Maths.h"
+#include "../Core/Platform/platform.h"
 #include "../Core/Timer.h"
-#include "../Core/controllerconfig.h"
-#include "../Effects/fx.h"
-#include "../Maths/Maths.h"
+#include "../GUI/WinTypes.h"
 #include "../ModLoader/ModLoaderMenu.h"
+#include "../Peds/Input/ControllerConfig.h"
+#include "../Peds/Input/Pad.h"
 #include "../Renderer/Draw.h"
-#include "../Renderer/PostEffects.h"
-#include "../Renderer/Renderer.h"
-#include "../Renderer/font.h"
-#include "../Renderer/sprite2d.h"
+#include "../Renderer/Font.h"
+#include "../Renderer/Gamma.h"
+#include "../Renderer/ScreenScale.h"
+#include "../Renderer/Sprite2d.h"
+#include "../Renderer/World/Effects/Fx.h"
+#include "../Renderer/World/PostEffects.h"
+#include "../Renderer/World/Renderer.h"
 #include "../Vehicles/Vehicle.h"
-#include "../app/app.h"
-#include "../platform/platform.h"
-#include "../platform/wintypes.h"
+#include "../World/Camera/Camera.h"
+#include "../World/Game.h"
 #include "HudColour.h"
-#include "ScreenScale.h"
 #include "Text.h"
-#ifdef USE_AMD_FSR
-#include "../Renderer/Upscaler.h"
-#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,47 +118,45 @@ void CMenuManager::CentreMousePointer()
 }
 
 // gta_sa.set is these fields written raw one after another: their sizes are the file format
-static_assert(sizeof(SETTINGS_FILE_VERSION) == 4, "gta_sa.set");
+VALIDATE_SIZE(SETTINGS_FILE_VERSION, 4);
 static_assert(NUM_OF_CONTROLLER_ACTIONS == 59 && MAX_WAYS_OF_CONTROL == 4, "gta_sa.set");
-static_assert(sizeof(CControllerConfig) == 8, "gta_sa.set");
-static_assert(sizeof(CCamera::m_fMouseAccelHorzntl) == 4, "gta_sa.set");
-static_assert(sizeof(MousePointerStateHelper.m_bUpAndDownInverted) == 1, "gta_sa.set");
-static_assert(sizeof(CVehicle::m_bEnableMouseSteering) == 1, "gta_sa.set");
-static_assert(sizeof(CVehicle::m_bEnableMouseFlying) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsSfxVolume) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsMusicVolume) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsRadioStation) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsAutoRetune) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsUseBass) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_field3c) == 4, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsMipMap) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsAutoMediaScan) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsAntiAliasing) == 4, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsLOD) == 4, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsShowSubtitles) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsUseWideScreen) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsFrameLimiter) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsResolution) == 4, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_ControlMethod) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsLanguage) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsDisplayHud) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_field24) == 4, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsPlayMode) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsSavePhotosToGallery) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsJoyLeftXInvert) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsJoyLeftYInvert) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsJoyRightXInvert) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsJoyRightYInvert) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsJoyLeftAxisInvert) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsJoyRightAxisInvert) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsShowLegend) == 1, "gta_sa.set");
-static_assert(sizeof(CMenuManager::m_PrefsLastUserTrackID) == 4, "gta_sa.set");
+VALIDATE_SIZE(CControllerConfig, 8);
+VALIDATE_SIZE(CCamera::m_fMouseAccelHorzntl, 4);
+VALIDATE_SIZE(MousePointerStateHelper.m_bUpAndDownInverted, 1);
+VALIDATE_SIZE(CVehicle::m_bEnableMouseSteering, 1);
+VALIDATE_SIZE(CVehicle::m_bEnableMouseFlying, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsSfxVolume, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsMusicVolume, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsRadioStation, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsAutoRetune, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsUseBass, 1);
+VALIDATE_SIZE(CMenuManager::m_field3c, 4);
+VALIDATE_SIZE(CMenuManager::m_PrefsMipMap, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsAutoMediaScan, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsAntiAliasing, 4);
+VALIDATE_SIZE(CMenuManager::m_PrefsLOD, 4);
+VALIDATE_SIZE(CMenuManager::m_PrefsShowSubtitles, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsUseWideScreen, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsFrameLimiter, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsResolution, 4);
+VALIDATE_SIZE(CMenuManager::m_ControlMethod, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsLanguage, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsDisplayHud, 1);
+VALIDATE_SIZE(CMenuManager::m_field24, 4);
+VALIDATE_SIZE(CMenuManager::m_PrefsPlayMode, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsSavePhotosToGallery, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsJoyLeftXInvert, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsJoyLeftYInvert, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsJoyRightXInvert, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsJoyRightYInvert, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsJoyLeftAxisInvert, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsJoyRightAxisInvert, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsShowLegend, 1);
+VALIDATE_SIZE(CMenuManager::m_PrefsLastUserTrackID, 4);
 
 void CMenuManager::SaveSettings()
 {
-    CFileMgr::SetDirMyDocuments();
-
-    s_native fid = CFileMgr::OpenFile("gta_sa.set", "w+b");
+    FILE* fid = CFileMgr::OpenFile(CFileMgr::GetUserPath("gta_sa.set").c_str(), "w+b");
 
     // three bytes spread through the file, which LoadSettings checks
     uint8 Check1 = SETTINGS_CHECK1;
@@ -218,8 +212,6 @@ void CMenuManager::SaveSettings()
         CFileMgr::Write(fid, (char*)&Check3, sizeof(Check3));
         CFileMgr::CloseFile(fid);
     }
-
-    CFileMgr::SetDir("");
 }
 
 void CMenuManager::LoadSettings()
@@ -231,9 +223,7 @@ void CMenuManager::LoadSettings()
     uint8 Check2;
     uint8 Check3;
 
-    CFileMgr::SetDirMyDocuments();
-
-    s_native fid = CFileMgr::OpenFile("gta_sa.set", "rb", true);
+    FILE* fid = CFileMgr::OpenFile(CFileMgr::GetUserPath("gta_sa.set").c_str(), "rb", true);
 
     if (fid)
     {
@@ -336,8 +326,6 @@ void CMenuManager::LoadSettings()
 
         CFileMgr::CloseFile(fid);
     }
-
-    CFileMgr::SetDir("");
 }
 
 void CMenuManager::SetHelperText(int helper_type)
@@ -466,10 +454,6 @@ bool CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool EnterMenuOption)
             }
             break;
         case MENUOPT_ANTIALIASING:
-#ifdef USE_AMD_FSR
-            if (UpscalerIsOn())
-                break;
-#endif
             if (!EnterMenuOption)
             {
                 if (LeftRight > 0)

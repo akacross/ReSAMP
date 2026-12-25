@@ -5,54 +5,51 @@
 #include "../Animation/AnimManager.h"
 #include "../Animation/AnimManagerData.h"
 #include "../Animation/RpAnimBlend.h"
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Audio/PC/GlobalSpeechContexts.h"
-#include "../Collision/ColData.h"
+#include "../Audio/GameAudioEvents.h"
 #include "../Collision/ColLine.h"
 #include "../Collision/ColModel.h"
+#include "../Collision/ColPoint.h"
 #include "../Collision/Collision.h"
 #include "../Collision/SurfaceTable.h"
-#include "../Control/gamelogic.h"
-#include "../Core/Camera.h"
+#include "../Core/FileMgr.h"
 #include "../Core/General.h"
-#include "../Core/Pad.h"
-#include "../Core/Stats.h"
+#include "../Core/Maths/Maths.h"
+#include "../Core/Maths/Quaternion.h"
+#include "../Core/MemoryMgr.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Effects/fxManager.h"
-#include "../Effects/fxSystem.h"
-#include "../Event/EventGroup.h"
-#include "../Event/Events.h"
-#include "../Maths/Maths.h"
-#include "../Maths/Quaternion.h"
 #include "../ModelInfo/ClumpModelInfo.h"
+#include "../ModelInfo/HierarchyIds.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/PedModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../Network/vehiclepool.h"
+#include "../Network/Pools/VehiclePool.h"
+#include "../Peds/Events/EventGroup.h"
+#include "../Peds/Events/Events.h"
+#include "../Peds/IK/PedIK.h"
+#include "../Peds/Input/Pad.h"
 #include "../Peds/Ped.h"
-#include "../Peds/PedIK.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Peds/Player.h"
 #include "../Peds/PlayerPed.h"
-#include "../Peds/player.h"
-#include "../Renderer/Coronas.h"
-#include "../Renderer/HierarchyIds.h"
-#include "../Renderer/Shadows.h"
-#include "../Renderer/TimeCycle.h"
-#include "../Renderer/pointlights.h"
-#include "../Renderer/weather.h"
-#include "../Renderer/zonecull.h"
-#include "../RwStuff/MemoryMgr.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../RwStuff/handy.h"
-#include "../Task/TaskTypes.h"
-#include "../Weapons/explosion.h"
+#include "../Peds/Stats.h"
+#include "../Peds/Tasks/TaskTypes.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/World/Coronas.h"
+#include "../Renderer/World/Effects/FxManager.h"
+#include "../Renderer/World/Effects/FxSystem.h"
+#include "../Renderer/World/PointLights.h"
+#include "../Renderer/World/Shadows.h"
+#include "../Renderer/World/VisibilityPlugins.h"
+#include "../Weapons/Explosion.h"
+#include "../World/Camera/Camera.h"
+#include "../World/Weather/TimeCycle.h"
+#include "../World/Weather/Weather.h"
+#include "../World/World.h"
+#include "../World/ZoneCull.h"
 #include "Automobile.h"
 #include "Bmx.h"
 #include "Floater.h"
-
-#include <stdio.h>
 
 static const float BRAKE_TO_REVERSE_DURATION = 20.0f;
 static const float BURST_GRIP_MULTIPLIER = 0.4f;
@@ -249,9 +246,6 @@ CBike::CBike(int nModelIndex, uint8 CreatedBy) : CVehicle(CreatedBy)
 
     SetupSuspensionLines();
 
-    AutoPilot.Mission = CAutoPilot::MISSION_NONE;
-    AutoPilot.TempAction = CAutoPilot::TEMPACT_NONE;
-    AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
     SetStatus(STATUS_SIMPLE);
 
     m_nNumPassengers = 0;
@@ -523,7 +517,7 @@ void CBike::GetComponentWorldPosition(int32 component, CVector& posn)
         posn = pMatrix->pos;
     }
     else
-        printf("BikeNode missing: %d %d\n", m_nModelIndex, component);
+        CFileMgr::LogError("bike model %d has no component %d", m_nModelIndex, component);
 }
 
 bool CBike::IsComponentPresent(int32 component) const
@@ -1778,7 +1772,7 @@ bool CBike::ProcessAI(uint32& nProcContFlags)
             nProcContFlags += 2;
             break;
         case STATUS_PHYSICS:
-            CAutoPilot::Process(this);
+            CDriverlessControl::Process(this);
 
             nProcContFlags += 2;
             m_nBikeFlags.bWheelieForCamera = false;
@@ -2038,7 +2032,7 @@ void CBike::PreRender()
         {
             Red = (uint8)TimeVal;
             Blue = 255 - Red;
-            CCoronas::RegisterCorona((u_native)this + 21, this, CTimeCycle::GetSpriteBrightness() * 255.0f, 0, 0, 255, SirenCoorsR, 0.4f, 40.0f, CCoronas::CORONATYPE_SHINYSTAR,
+            CCoronas::RegisterCorona((uintptr_t)this + 21, this, CTimeCycle::GetSpriteBrightness() * 255.0f, 0, 0, 255, SirenCoorsR, 0.4f, 40.0f, CCoronas::CORONATYPE_SHINYSTAR,
                                      CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM,
                                      false, 30.0f, false, true);
         }
@@ -2046,7 +2040,7 @@ void CBike::PreRender()
         {
             Red = 512 - TimeVal;
             Blue = 255 - Red;
-            CCoronas::RegisterCorona((u_native)this + 22, this, 0, 0, CTimeCycle::GetSpriteBrightness() * 255.0f, 255, SirenCoorsL, 0.4f, 40.0f, CCoronas::CORONATYPE_SHINYSTAR,
+            CCoronas::RegisterCorona((uintptr_t)this + 22, this, 0, 0, CTimeCycle::GetSpriteBrightness() * 255.0f, 255, SirenCoorsL, 0.4f, 40.0f, CCoronas::CORONATYPE_SHINYSTAR,
                                      CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM,
                                      false, 30.0f, false, true);
         }
@@ -2209,16 +2203,16 @@ int32 CBike::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoints)
 
     {
         CColModel& colModel = GetColModel();
-        CCollisionData* pColData = colModel.GetCollisionData();
+        CColModelView view(colModel);
         int32 nNoOfCollisions = 0;
         int32 nNoOfWheelCollisions = 0;
 
         float aOldWheelRatios[4] = {m_aWheelRatios[0], m_aWheelRatios[1], m_aWheelRatios[2], m_aWheelRatios[3]};
 
         if (m_nPhysicalFlags.bSkipLineCol || m_nPhysicalFlags.bHalfSpeedCollision || pEntity->GetIsTypePed())
-            pColData->m_nNoOfLines = 0;
+            view.m_nNoOfLines = 0;
 
-        nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, m_aWheelColPoints, m_aWheelRatios, false);
+        nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), view, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, m_aWheelColPoints, m_aWheelRatios, false);
 
         if (pDriver && m_nTestPedCollision)
         {
@@ -2254,9 +2248,7 @@ int32 CBike::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoints)
             }
         }
 
-        if (pColData->m_nNoOfLines == 0)
-            pColData->m_nNoOfLines = NUM_BIKE_WHEEL_LINES;
-        else
+        if (view.m_nNoOfLines != 0)
         {
             for (int32 i = 0; i < NUM_BIKE_WHEEL_LINES; i++)
             {
@@ -2685,28 +2677,6 @@ void CBike::Fix()
 }
 
 void CBike::SetupDamageAfterLoad() {}
-
-void CBike::PlayCarHorn()
-{
-    uint32 r;
-
-    if (IsAlarmActivated())
-        return;
-    if (m_cHorn != 0)
-        return;
-    if (m_NoHornCount > 0)
-    {
-        m_NoHornCount--;
-        return;
-    }
-
-    m_NoHornCount = (CGeneral::GetRandomNumber() & 127) + 150;
-
-    r = m_NoHornCount & 7;
-
-    if (r < 4)
-        m_cHorn = 45;
-}
 
 void CBike::PlaceOnRoadProperly()
 {

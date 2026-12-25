@@ -3,68 +3,68 @@
 #include "../Animation/AnimBlendNode.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Audio/AudioEngine.h"
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Clothes/clothes.h"
+#include "../Audio/GameAudioEvents.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColTriangle.h"
 #include "../Collision/Collision.h"
 #include "../Collision/SurfaceTable.h"
-#include "../Control/gamelogic.h"
-#include "../Core/Camera.h"
-#include "../Core/Clock.h"
 #include "../Core/General.h"
-#include "../Core/Pad.h"
-#include "../Core/Pools.h"
-#include "../Core/PtrList.h"
-#include "../Core/Stats.h"
+#include "../Core/Maths/Maths.h"
+#include "../Core/Maths/Vector2D.h"
+#include "../Core/Templates/PtrList.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Effects/Fire.h"
-#include "../Effects/fx.h"
-#include "../Effects/fxManager.h"
-#include "../Effects/fxSystem.h"
-#include "../Effects/fxUtils.h"
-#include "../Effects/ropes.h"
-#include "../Event/Events.h"
 #include "../FrontEnd/Radar.h"
-#include "../Maths/Maths.h"
-#include "../Maths/Vector2D.h"
 #include "../ModelInfo/AtomicModelInfo.h"
 #include "../ModelInfo/ClumpModelInfo.h"
+#include "../ModelInfo/HierarchyIds.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/PedModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../Network/netgame.h"
-#include "../Network/vehiclepool.h"
-#include "../Objects/Object.h"
+#include "../Network/NetGame.h"
+#include "../Network/Pools/VehiclePool.h"
+#include "../Peds/Clothes/Clothes.h"
+#include "../Peds/Events/Events.h"
+#include "../Peds/IK/IKChain.h"
+#include "../Peds/Input/Pad.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Peds/Player.h"
 #include "../Peds/PlayerPed.h"
-#include "../Peds/player.h"
-#include "../Pipes/CarFXRenderer.h"
-#include "../Pipes/MBR/CustomCarEnvMapPipeline.h"
-#include "../Ragdoll/IKChain.h"
-#include "../Renderer/Coronas.h"
+#include "../Peds/Stats.h"
+#include "../Peds/Tasks/TaskCar.h"
+#include "../Peds/Tasks/TaskCarUtils.h"
 #include "../Renderer/CustomCarPlateMgr.h"
-#include "../Renderer/HierarchyIds.h"
-#include "../Renderer/RtShadows.h"
-#include "../Renderer/Shadows.h"
+#include "../Renderer/Pipes/CarFXRenderer.h"
+#include "../Renderer/Pipes/CustomCarEnvMapPipeline.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/RwStuff/TxdStore.h"
 #include "../Renderer/Sprite.h"
-#include "../Renderer/Streaming.h"
-#include "../Renderer/TimeCycle.h"
-#include "../Renderer/pointlights.h"
-#include "../Renderer/skidmarks.h"
-#include "../Renderer/weather.h"
-#include "../Renderer/zonecull.h"
-#include "../RwStuff/TxdStore.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../RwStuff/handy.h"
-#include "../Task/TaskCar.h"
-#include "../Task/TaskCarUtils.h"
+#include "../Renderer/World/Coronas.h"
+#include "../Renderer/World/Effects/Fx.h"
+#include "../Renderer/World/Effects/FxManager.h"
+#include "../Renderer/World/Effects/FxSystem.h"
+#include "../Renderer/World/Effects/FxUtils.h"
+#include "../Renderer/World/Effects/Skidmarks.h"
+#include "../Renderer/World/PointLights.h"
+#include "../Renderer/World/RtShadows.h"
+#include "../Renderer/World/Shadows.h"
+#include "../Renderer/World/VisibilityPlugins.h"
 #include "../Weapons/ProjectileInfo.h"
 #include "../Weapons/Weapon.h"
 #include "../Weapons/WeaponEffects.h"
+#include "../World/Camera/Camera.h"
+#include "../World/Fire.h"
+#include "../World/Objects/Object.h"
+#include "../World/Pools.h"
+#include "../World/Ropes.h"
+#include "../World/Streaming/Streaming.h"
+#include "../World/Water/WaterLevel.h"
+#include "../World/Weather/Clock.h"
+#include "../World/Weather/TimeCycle.h"
+#include "../World/Weather/Weather.h"
+#include "../World/World.h"
+#include "../World/ZoneCull.h"
 #include "Automobile.h"
 #include "Bike.h"
 #include "Boat.h"
@@ -72,9 +72,8 @@
 #include "Heli.h"
 #include "Planes.h"
 #include "Trailer.h"
+#include "Train.h"
 #include "VehicleAnimGroupData.h"
-#include "WaterLevel.h"
-#include "train.h"
 
 #include <tracy/Tracy.hpp>
 
@@ -306,7 +305,6 @@ CVehicle::CVehicle(uint8 CreatedBy) : CPhysical()
     GetOutOfCarTimer = 0;
     OverrideLights = NO_CAR_LIGHT_OVERRIDE;
     m_cHorn = 0;
-    m_NoHornCount = 0;
 
     m_GunsCycleIndex = 0;
     m_OrdnanceCycleIndex = 0;
@@ -346,10 +344,6 @@ CVehicle::CVehicle(uint8 CreatedBy) : CPhysical()
 
     pHandling = NULL;
     hFlagsLocal = 0;
-
-    AutoPilot.Mission = 0;
-    AutoPilot.TempAction = 0;
-    AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
 
     m_newRemapTxdIndex = -1;
     m_remapTxdIndex = -1;
@@ -615,7 +609,7 @@ void CVehicle::Render()
 {
     CVehicleModelInfo* pModelInfo = (CVehicleModelInfo*)CModelInfo::GetModelInfo(m_nModelIndex);
 
-    CCarFXRenderer::RemapDirt(pModelInfo, GetBodyDirtLevelUInt8() & 0xf);
+    CCarFXRenderer::RemapDirt(pModelInfo->GetDirtMaterials(), GetBodyDirtLevelUInt8() & 0xf);
     CCustomCarEnvMapPipeline::SetDirtLevel(GetBodyDirtLevelUInt8() & 0xf);
     CEntity::Render();
 }
@@ -824,7 +818,7 @@ void CVehicle::SetModelIndex(uint32 index)
 bool CVehicle::CustomCarPlate_TextureCreate(CVehicleModelInfo* pModelInfo)
 {
     pCustomPlateTexture = NULL;
-    m_nPlateDesign = CCustomCarPlateMgr::GetMapRegionPlateDesign();
+    m_nPlateDesign = CVehicleModelInfo::GetMapRegionPlateDesign();
     if (!pModelInfo->CustomCarPlatingAvailable())
         return false;
 
@@ -2770,7 +2764,7 @@ rw::Object* SetVehicleAtomicVisibilityCB(rw::Object* pObject, void* data)
 {
     if (CVisibilityPlugins::GetAtomicId((rw::Atomic*)pObject) & VEHICLE_ATOMIC_MASK)
     {
-        if ((CVisibilityPlugins::GetAtomicId((rw::Atomic*)pObject) & 3) == (int32)(u_native)data)
+        if ((CVisibilityPlugins::GetAtomicId((rw::Atomic*)pObject) & 3) == (int32)(uintptr_t)data)
             pObject->flags = rw::Atomic::RENDER;
         else
             pObject->flags = 0;
@@ -3307,7 +3301,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
 
 rw::Material* SetCompAlphaCB(rw::Material* pMaterial, void* pData)
 {
-    pMaterial->color.alpha = (uint8)(s_native)pData;
+    pMaterial->color.alpha = (uint8)(intptr_t)pData;
     return pMaterial;
 }
 
@@ -3482,7 +3476,7 @@ void CVehicle::AddRtEngineFireLight()
     rw::Matrix mat;
     m_fxSysEngFire->GetCompositeMatrix(&mat);
     CVector vecLight(mat.pos.x, mat.pos.y, mat.pos.z + RT_ENGINE_FIRE_LIGHT_HEIGHT);
-    float fBrightness = RtShadowsFlicker((uint32)(u_native)this);
+    float fBrightness = RtShadowsFlicker((uint32)(uintptr_t)this);
     RtShadowsAddLight(vecLight, RT_ENGINE_FIRE_LIGHT_RANGE, RT_ENGINE_FIRE_LIGHT_COLOUR[0] * fBrightness, RT_ENGINE_FIRE_LIGHT_COLOUR[1] * fBrightness,
                       RT_ENGINE_FIRE_LIGHT_COLOUR[2] * fBrightness, 0.0f);
 }
@@ -3784,7 +3778,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                         wheelPos -= GetMatrix().GetRight() * 0.15f;
                 }
                 if (!wheelInWater)
-                    CSkidmarks::RegisterOne((u_native)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
+                    CSkidmarks::RegisterOne((uintptr_t)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
                                             FindWheelWidth(nWheelIndex & 1));
             }
             break;
@@ -3830,7 +3824,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                         wheelPos -= GetMatrix().GetRight() * 0.15f;
                 }
                 if (!wheelInWater)
-                    CSkidmarks::RegisterOne((u_native)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
+                    CSkidmarks::RegisterOne((uintptr_t)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
                                             FindWheelWidth(nWheelIndex & 1));
             }
             break;
@@ -3874,7 +3868,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                         wheelPos -= GetMatrix().GetRight() * 0.15f;
                 }
                 if (!wheelInWater)
-                    CSkidmarks::RegisterOne((u_native)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
+                    CSkidmarks::RegisterOne((uintptr_t)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
                                             FindWheelWidth(nWheelIndex & 1));
             }
             break;
@@ -3893,7 +3887,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                         wheelPos -= GetMatrix().GetRight() * 0.15f;
                 }
                 if (!wheelInWater)
-                    CSkidmarks::RegisterOne((u_native)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
+                    CSkidmarks::RegisterOne((uintptr_t)this + nWheelIndex, wheelPos, GetMatrix().GetForward().x, GetMatrix().GetForward().y, (eSkidmarkType)nSkidmarkType, pBloody,
                                             FindWheelWidth(nWheelIndex & 1));
             }
             break;
@@ -4358,7 +4352,7 @@ rw::Atomic* RemoveUpgradeCB(rw::Atomic* pAtomic, void* data)
     {
         CAtomicModelInfo* pUpgradeInfo = (CAtomicModelInfo*)CVisibilityPlugins::GetModelInfo(pAtomic);
         int32 upgrade = pUpgradeInfo->GetUpgradeId();
-        if ((uint32)(u_native)data == upgrade && !pUpgradeInfo->GetIsReplacementUpgrade())
+        if ((uint32)(uintptr_t)data == upgrade && !pUpgradeInfo->GetIsReplacementUpgrade())
         {
             CBaseModelInfo* pModel = CVisibilityPlugins::GetModelInfo(pAtomic);
             rw::Frame* pFrame = pAtomic->getFrame();
@@ -4523,7 +4517,7 @@ void CVehicle::AddUpgrade(int32 modelId, int32 upgrade)
         SetComponentVisibility(pParentFrame, 1);
 
     CVehicleModelInfo* pVehicleModelInfo = (CVehicleModelInfo*)CModelInfo::GetModelInfo(GetModelIndex());
-    CCustomCarPlateMgr::SetupClumpAfterVehicleUpgrade((rw::Clump*)m_pRwObject, pVehicleModelInfo->GetCustomPlateMaterial(), pVehicleModelInfo->nCarplateDesign);
+    CCustomCarPlateMgr::SetupClumpAfterVehicleUpgrade((rw::Clump*)m_pRwObject, pVehicleModelInfo->GetCustomPlateMaterial(), pVehicleModelInfo->GetUsedCarPlateDesign());
 }
 
 void CVehicle::RemoveUpgrade(int32 upgrade)
@@ -4618,7 +4612,7 @@ void CVehicle::AddReplacementUpgrade(int32 modelId, int32 component)
     else if (component == CAR_BUMPFRONT || component == CAR_BUMPREAR) // the number plates
     {
         CVehicleModelInfo* pVehicleModelInfo = (CVehicleModelInfo*)CModelInfo::GetModelInfo(m_nModelIndex);
-        CCustomCarPlateMgr::SetupClumpAfterVehicleUpgrade((rw::Clump*)m_pRwObject, pVehicleModelInfo->GetCustomPlateMaterial(), pVehicleModelInfo->nCarplateDesign);
+        CCustomCarPlateMgr::SetupClumpAfterVehicleUpgrade((rw::Clump*)m_pRwObject, pVehicleModelInfo->GetCustomPlateMaterial(), pVehicleModelInfo->GetUsedCarPlateDesign());
     }
     if (pUpgradeModel->AsDamageAtomicModelInfoPtr())
     {
@@ -4709,7 +4703,7 @@ void CVehicle::UpdateWinch()
     if (WinchType == WINCHTYPE_NONE)
         return;
 
-    u_native RopeID = (u_native)this + 29;
+    uintptr_t RopeID = (uintptr_t)this + 29;
     uint32 FixedAtNode = 0;
 
     float RopeZOffset;
@@ -4731,14 +4725,14 @@ void CVehicle::UpdateWinch()
 
 void CVehicle::ReleasePickedUpEntityWithWinch()
 {
-    int32 RopeIndex = CRopes::FindRope((u_native)this + 29);
+    int32 RopeIndex = CRopes::FindRope((uintptr_t)this + 29);
     if (RopeIndex >= 0)
         CRopes::aRopes[RopeIndex].ReleasePickedUpObject();
 }
 
 CPhysical* CVehicle::QueryPickedUpEntityWithWinch()
 {
-    int32 RopeIndex = CRopes::FindRope((u_native)this + 29);
+    int32 RopeIndex = CRopes::FindRope((uintptr_t)this + 29);
     return RopeIndex >= 0 ? CRopes::aRopes[RopeIndex].m_pWinchCarriedObject : NULL;
 }
 

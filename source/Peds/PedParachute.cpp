@@ -4,30 +4,29 @@
 #include "../Animation/RpAnimBlend.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/ScriptAudioEvents.h"
-#include "../Control/gamelogic.h"
-#include "../Core/Pad.h"
+#include "../Core/Maths/Maths.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Event/Events.h"
 #include "../FrontEnd/Messages.h"
 #include "../FrontEnd/Text.h"
-#include "../Maths/Maths.h"
 #include "../ModelInfo/ClumpModelInfo.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
-#include "../Objects/Object.h"
-#include "../Renderer/Streaming.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../Scripts/commands.h"
-#include "../Task/TaskAnims.h"
-#include "../Task/TaskBasic.h"
-#include "../Task/TaskTypes.h"
-#include "../Vehicles/train.h"
+#include "../Renderer/World/VisibilityPlugins.h"
+#include "../Scripts/Commands.h"
+#include "../Vehicles/Train.h"
 #include "../Weapons/WeaponInfo.h"
+#include "../World/Objects/Object.h"
+#include "../World/Streaming/Streaming.h"
+#include "../World/World.h"
+#include "Events/Events.h"
+#include "Input/Pad.h"
 #include "Ped.h"
 #include "PedIntelligence.h"
 #include "PedTaskRecord.h"
 #include "PlayerPed.h"
+#include "Tasks/TaskAnims.h"
+#include "Tasks/TaskBasic.h"
+#include "Tasks/TaskTypes.h"
 
 // main.scm's tuning globals
 #define PARACHUTE_FLOAT_SPEED 5.0f        // $1500
@@ -254,15 +253,6 @@ static void SetPedHeadingDegrees(CPed* pPed, float heading)
     pPed->m_fDesiredHeading = DEGTORAD(heading);
     pPed->SetHeading(DEGTORAD(heading));
     pPed->UpdateRwMatrix();
-}
-
-static float WrapHeading180(float heading)
-{
-    if (heading > 180.0f)
-        heading -= 360.0f;
-    if (-180.0f > heading)
-        heading += 360.0f;
-    return heading;
 }
 
 CPedParachute* CPedParachute::Find(const CPed* pPed)
@@ -593,7 +583,7 @@ void CPedParachute::ProcessSkydive(CPad* pPad)
     delta *= GetParachuteEase30(1.0f / 20.0f); // as at 30 fps
     m_roll += delta;
     m_heading -= m_roll / 5.0f * GetParachuteStep30(); // as at 30 fps
-    m_heading = WrapHeading180(m_heading);
+    m_heading = CMaths::NormalizeAngle(m_heading);
 
     delta = stickY / 4.267f;
     delta -= m_pitch;
@@ -770,7 +760,7 @@ void CPedParachute::ProcessOpen(CPad* pPad, bool bResumed)
         delta *= GetParachuteEase30(1.0f / 20.0f); // as at 30 fps
         m_roll += delta;
         m_heading -= m_roll / 15.0f * GetParachuteStep30(); // as at 30 fps
-        m_heading = WrapHeading180(m_heading);
+        m_heading = CMaths::NormalizeAngle(m_heading);
 
         m_velocity.x = -(CMaths::Sin(DEGTORAD(m_heading)) * PARACHUTE_FLOAT_SPEED);
         m_velocity.y = CMaths::Cos(DEGTORAD(m_heading)) * PARACHUTE_FLOAT_SPEED;

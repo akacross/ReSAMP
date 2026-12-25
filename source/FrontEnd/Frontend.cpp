@@ -1,58 +1,55 @@
 #include "Frontend.h"
 
-#include "../Audio/AEAudioUtility.h"
-#include "../Audio/AEUserRadioTrackManager.h"
+#include "../App/App.h"
+#include "../App/Frame.h"
+#include "../App/Skeleton.h"
 #include "../Audio/AudioEngine.h"
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Audio/RadioStations.h"
-#include "../Control/entryexits.h"
-#include "../Core/Camera.h"
-#include "../Core/Debug.h"
+#include "../Audio/GameAudioEvents.h"
+#include "../Audio/Hardware/AEAudioUtility.h"
+#include "../Audio/Radio/AEUserRadioTrackManager.h"
+#include "../Audio/Radio/RadioStations.h"
 #include "../Core/FileMgr.h"
-#include "../Core/Game.h"
-#include "../Core/Main.h"
-#include "../Core/Pad.h"
-#include "../Core/Stats.h"
+#include "../Core/Maths/Maths.h"
+#include "../Core/Maths/Rect.h"
+#include "../Core/MemoryMgr.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Core/zones.h"
-#include "../Effects/fx.h"
-#include "../GUI/DXUT/guibase.h"
-#include "../Maths/Maths.h"
-#include "../Maths/Rect.h"
+#include "../GUI/DXUT/GuiBase.h"
+#include "../GUI/WinTypes.h"
 #include "../ModLoader/ModLoaderMenu.h"
-#include "../Network/gangzonepool.h"
+#include "../Network/Pools/GangZonePool.h"
+#include "../Peds/Input/Pad.h"
+#include "../Peds/Player.h"
 #include "../Peds/PlayerPed.h"
-#include "../Peds/player.h"
 #include "../Renderer/Draw.h"
-#include "../Renderer/Renderer.h"
-#include "../Renderer/Streaming.h"
-#include "../Renderer/font.h"
-#include "../Renderer/sprite2d.h"
-#include "../RwStuff/MemoryMgr.h"
-#include "../RwStuff/TxdStore.h"
-#include "../RwStuff/handy.h"
-#include "../RwStuff/setup.h"
-#include "../Scripts/script.h"
+#include "../Renderer/Font.h"
+#include "../Renderer/Gamma.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/RwStuff/Setup.h"
+#include "../Renderer/RwStuff/TxdStore.h"
+#include "../Renderer/ScreenScale.h"
+#include "../Renderer/Sprite2d.h"
+#include "../Renderer/World/Effects/Fx.h"
+#include "../Renderer/World/Frame.h"
+#include "../Renderer/World/Renderer.h"
+#include "../Scripts/Script.h"
 #include "../Vehicles/Vehicle.h"
-#include "../app/app.h"
-#include "../platform/wintypes.h"
+#include "../World/Camera/Camera.h"
+#include "../World/EntryExits.h"
+#include "../World/Streaming/Streaming.h"
+#include "../World/World.h"
+#include "../World/Zones.h"
 #include "Hud.h"
 #include "HudColour.h"
 #include "MenuSystem.h"
 #include "Menus.h"
 #include "Messages.h"
 #include "Radar.h"
-#include "ScreenScale.h"
 #include "Text.h"
 
 #include <tracy/Tracy.hpp>
 
 #include <stdio.h>
 #include <string.h>
-#ifdef USE_AMD_FSR
-#include "../Renderer/Upscaler.h"
-#endif
 
 bool gbModelViewer;
 CMousePointerStateHelper MousePointerStateHelper;
@@ -168,7 +165,6 @@ void CMenuManager::Initialise()
     }
     m_PrefsRadioStation = AudioEngine.GetCurrentRadioStationID();
     m_field30 = MENU_NONE;
-    CFileMgr::SetDir("");
     CTimer::StartUserPause();
 }
 
@@ -181,7 +177,6 @@ void CMenuManager::LoadAllTextures()
 
     CTimer::Stop();
     CStreaming::MakeSpaceFor(FRONTEND1_TXD_SIZE);
-    CGame::TidyUpMemory(false, true);
     CTxdStore::PushCurrentTxd();
     FrontEndTxdId = CTxdStore::FindTxdSlot("frontend1");
     if (FrontEndTxdId == -1)
@@ -197,7 +192,6 @@ void CMenuManager::LoadAllTextures()
     CTxdStore::PopCurrentTxd();
 
     CStreaming::MakeSpaceFor(FRONTEND_PC_TXD_SIZE);
-    CGame::TidyUpMemory(false, true);
     CTxdStore::PushCurrentTxd();
     FrontEndTxdId = CTxdStore::FindTxdSlot("frontend_pc");
     if (FrontEndTxdId == -1)
@@ -624,7 +618,7 @@ void CMenuManager::DrawStandardMenus(bool DrawingCurrentScreen)
     {
         CFont::SetWrapx(ScreenCentreX(DEFAULT_SCREEN_WIDTH - 40.0f));
         CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
-        CFont::SetScaleLang(ScreenSizeX(0.7f * 0.7f), ScreenSizeY(1.2f));
+        SetFontScaleLang(ScreenSizeX(0.7f * 0.7f), ScreenSizeY(1.2f));
         CFont::SetOrientation(FO_LEFT);
         CFont::SetEdge(2);
         CFont::SetDropColor(CRGBA(0, 0, 0, 255));
@@ -953,16 +947,7 @@ void CMenuManager::DrawStandardMenus(bool DrawingCurrentScreen)
                 case MENUOPT_ANTIALIASING:
                 {
                     char aStr[16];
-#ifdef USE_AMD_FSR
-                    // fsr does the anti-aliasing, msaa's kept for when it's off
-                    if (UpscalerIsOn())
-                    {
-                        AsciiToGxtChar("FSR", PrintString);
-                        pExtraString = PrintString;
-                    }
-                    else
-#endif
-                        if (m_PrefsAntiAliasingDisp > 1)
+                    if (m_PrefsAntiAliasingDisp > 1)
                     {
                         StrPrintf(aStr, "%d", m_PrefsAntiAliasingDisp - 1);
                         AsciiToGxtChar(aStr, PrintString);
@@ -1666,7 +1651,7 @@ void CMenuManager::DoSettingsBeforeStartingAGame()
     TheCamera.Fade(2.0f, CCamera::FADE_IN);
 }
 
-// only the full-screen map keeps these stretched scales, the menu's own layout uses skeleton.h's
+// only the full-screen map keeps these stretched scales, the menu's own layout uses Skeleton.h's
 // ScreenCentreX / ScreenCentreY / ScreenSizeX / ScreenSizeY (drawing and mouse tests alike)
 float CMenuManager::StretchX(float x)
 {
@@ -2450,6 +2435,30 @@ bool CMenuManager::IsOptionSkipped(int32 option)
     return aScreens[CurrentScreen].m_aEntries[option].m_nAction == MENUOPT_SKIP || CModLoaderMenu::IsOptionHidden(CurrentScreen, option);
 }
 
+// SetFontScaleLang: French, German, Italian and Spanish text is this much narrower
+#define FONT_EUROPEAN_SCALE_X 0.8f
+
+void CMenuManager::SetFontScaleLang(float fWidth, float fHeight)
+{
+    switch ((int32)m_PrefsLanguage)
+    {
+        case LANGUAGE_FRENCH:
+            fWidth *= FONT_EUROPEAN_SCALE_X;
+            break;
+        case LANGUAGE_GERMAN:
+            fWidth *= FONT_EUROPEAN_SCALE_X;
+            break;
+        case LANGUAGE_ITALIAN:
+            fWidth *= FONT_EUROPEAN_SCALE_X;
+            break;
+        case LANGUAGE_SPANISH:
+            fWidth *= FONT_EUROPEAN_SCALE_X;
+            break;
+    }
+
+    CFont::SetScale(fWidth, fHeight);
+}
+
 void CMenuManager::DrawWindow(const CRect& Rectangle, const char* Header, uint8 FadedAmount, CRGBA colour, uint8 swirls, bool background)
 {
     float pos;
@@ -2464,7 +2473,7 @@ void CMenuManager::DrawWindow(const CRect& Rectangle, const char* Header, uint8 
         CFont::SetEdge(2);
         CFont::SetOrientation(FO_LEFT);
         CFont::SetFontStyle(FO_FONT_STYLE_BANK);
-        CFont::SetScaleLang((RsGlobal.screenWidth / 640.0f), 1.4f * (RsGlobal.screenHeight / 448.0f));
+        SetFontScaleLang((RsGlobal.screenWidth / 640.0f), 1.4f * (RsGlobal.screenHeight / 448.0f));
         if (Rectangle.bottom < Rectangle.top)
             pos = Rectangle.bottom;
         else
@@ -2493,7 +2502,7 @@ void CMenuManager::DrawWindowedText(float x, float y, float width, char* Header,
     CFont::SetEdge(2);
     CFont::SetOrientation(FO_LEFT);
     CFont::SetFontStyle(FO_FONT_STYLE_BANK);
-    CFont::SetScaleLang(ScreenSizeX(1.1f), ScreenSizeY(1.4f));
+    SetFontScaleLang(ScreenSizeX(1.1f), ScreenSizeY(1.4f));
     CFont::SetWrapx(TextBox.right);
     if (Header && Header[0])
         CFont::PrintString(TextBox.left + ScreenSizeX(20.0f), TextBox.top - ScreenSizeY(16.0f), TheText.Get(Header));

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Core/dma.h"
-#include "../Templates/Store.h"
+#include "../Core/Templates/Store.h"
+#include "../Core/_types.h"
 #include "BaseModelInfo.h" // GetColModel's and GetBoundingBox's bodies in the class need CBaseModelInfo
 
 class C2dEffect;
@@ -61,6 +61,7 @@ public:
     static CBaseModelInfo* GetModelInfo(const char* pName, int32 start, int32 end);
     static CBaseModelInfo* GetModelInfoFromHashKey(uint32 key, int32* pIndex);
     static CStore<C2dEffect, NUM_2DEFFECTS>& Get2dEffectStore();
+    // these log and give NULL when there's no room
     static CAtomicModelInfo* AddAtomicModel(int32 index);
     static CDamageAtomicModelInfo* AddDamageAtomicModel(int32 index);
     static CTimeModelInfo* AddTimeModel(int32 index);
@@ -87,5 +88,6 @@ public:
 
 inline CBaseModelInfo* CModelInfo::GetModelInfo(int32 nModelIndex)
 {
+    ASSERT(nModelIndex >= 0 && nModelIndex < NUM_MODEL_INFOS, "model %d", nModelIndex);
     return ms_modelInfoPtrs[nModelIndex];
 }

@@ -5,14 +5,14 @@
 #include "../Collision/ColSphere.h"
 #include "../Collision/Collision.h"
 #include "../Collision/SurfaceTable.h"
-#include "../Core/Camera.h"
+#include "../Core/MemoryMgr.h"
 #include "../Core/Timer.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../Network/vehiclepool.h"
-#include "../RwStuff/MemoryMgr.h"
-#include "handlingMgr.h"
+#include "../Network/Pools/VehiclePool.h"
+#include "../World/Camera/Camera.h"
+#include "HandlingMgr.h"
 
 float CMonsterTruck::DUMPER_COL_ANGLEMULT = 0.0002f;
 float fWheelExtensionRate = 0.1f;
@@ -306,7 +306,7 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoi
     {
         int32 i;
         CColModel& colModel = GetColModel();
-        CCollisionData* pColData = colModel.GetCollisionData();
+        CColModelView view(colModel);
         int32 nNoOfCollisions = 0;
         int32 nNoOfWheelCollisions = 0;
         float aTempWheelRatios[MAX_WHEELS];
@@ -316,16 +316,12 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity* pEntity, CColPoint* aColPoi
 
         if (m_nPhysicalFlags.bSkipLineCol || m_nPhysicalFlags.bHalfSpeedCollision || pEntity->GetIsTypePed())
         {
-            pColData->m_nNoOfDisks = 0;
+            view.m_nNoOfLines = 0;
         }
 
-        nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, m_aWheelColPoints, aTempWheelRatios, false);
+        nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), view, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints, m_aWheelColPoints, aTempWheelRatios, false);
 
-        if (pColData->m_nNoOfDisks == 0)
-        {
-            pColData->m_nNoOfDisks = MAX_WHEELS;
-        }
-        else
+        if (view.m_nNoOfLines != 0)
         {
             for (i = 0; i < MAX_WHEELS; i++)
             {

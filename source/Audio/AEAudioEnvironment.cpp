@@ -2,15 +2,17 @@
 
 #include "../Collision/ColPoint.h"
 #include "../Collision/SurfaceTable.h"
-#include "../Core/Camera.h"
-#include "../Core/Placeable.h"
+#include "../Core/Maths/Maths.h"
+#include "../Core/Maths/Vector.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Maths/Maths.h"
-#include "../Maths/Vector.h"
+#include "../GUI/Menu/ExtraSettings.h"
+#include "../Peds/Player.h"
 #include "../Peds/PlayerPed.h"
-#include "../Peds/player.h"
-#include "../Vehicles/handlingMgr.h"
+#include "../World/Camera/Camera.h"
+#include "../World/Entity/Placeable.h"
+#include "../World/Weather/Weather.h"
+#include "../World/World.h"
+#include "Hardware/AEAudioUtility.h"
 
 #include <tracy/Tracy.hpp>
 
@@ -193,6 +195,19 @@ float CAEAudioEnvironment::GetDistanceAttenuation(float fDistance)
     return fAttenuation;
 }
 
+int32 CAEAudioEnvironment::GetSoundDelay(float fDistance)
+{
+    const float SPEED_OF_SOUND = 343.0f;
+    return (int32)(fDistance / SPEED_OF_SOUND * 1000.0f);
+}
+
+float CAEAudioEnvironment::GetAirAbsorption(float fDistance)
+{
+    // a share a metre
+    const float GAIN_HF = 0.99f;
+    return CMaths::Pow(GAIN_HF, fDistance);
+}
+
 float CAEAudioEnvironment::GetDirectionalMikeAttenuation(const CVector& RelativePosition)
 {
     CVector vFront(0.0f, 1.0f, 0.0f);
@@ -339,4 +354,36 @@ bool CAEAudioEnvironment::ProbeReverb()
         Ease(ms_Reverb.fEchoLRDelay, CMaths::Min(2.0f * (farDistance / farHits - farNearest) / SPEED_OF_SOUND, ECHO_MAX_LR_DELAY));
     }
     return true;
+}
+
+// the settings the reverb was last set with
+static bool s_bReverbOn, s_bEchoOn, s_bUnderwaterReverb;
+
+void CAEAudioEnvironment::UpdateMixer()
+{
+    ZoneScopedN("CAEAudioEnvironment::UpdateMixer");
+
+    AEAudioMixer.SetHrtf(CExtraSettings::Get(EXTRA_SETTING_HRTF) != 0);
+
+    bool bReverb = CExtraSettings::Get(EXTRA_SETTING_REVERB) != 0;
+    bool bEcho = CExtraSettings::Get(EXTRA_SETTING_ECHO) != 0;
+    bool bUnderwater = CWeather::UnderWaterness >= 0.5f;
+    if (bReverb && bUnderwater)
+    {
+        if (!s_bUnderwaterReverb)
+            AEAudioMixer.SetUnderwaterReverb();
+        s_bUnderwaterReverb = true;
+    }
+    else if (((bReverb || bEcho) && ProbeReverb()) || s_bUnderwaterReverb || bReverb != s_bReverbOn || bEcho != s_bEchoOn)
+    {
+        tAEReverb reverb = ms_Reverb;
+        if (!bReverb)
+            reverb.fGain = 0.0f;
+        if (!bEcho || bUnderwater)
+            reverb.fEchoGain = 0.0f;
+        AEAudioMixer.SetReverb(reverb);
+        s_bUnderwaterReverb = false;
+    }
+    s_bReverbOn = bReverb;
+    s_bEchoOn = bEcho;
 }

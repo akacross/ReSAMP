@@ -3,13 +3,12 @@
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
 #include "../Animation/RpAnimBlend.h"
-#include "../Core/General.h"
-#include "../Pipes/CarFXRenderer.h"
-#include "../Pipes/CustomBuildingRenderer.h"
-#include "../Renderer/2DEffect.h"
-#include "../RwStuff/NodeNamePlugin.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../RwStuff/handy.h"
+#include "../Renderer/Pipes/CarFXRenderer.h"
+#include "../Renderer/Pipes/CustomBuildingRenderer.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/RwStuff/NodeNamePlugin.h"
+#include "../Renderer/World/VisibilityPlugins.h"
+#include "../World/2dEffect.h"
 
 #include <string.h>
 
@@ -201,10 +200,10 @@ rw::Object* CClumpModelInfo::CreateInstance()
 
 void CClumpModelInfo::SetAnimFile(const char* pName)
 {
-    if (!stricmp(pName, "null"))
+    if (!StrICmp(pName, "null"))
         return;
 
-    m_animFileIndex = (s_native) new char[strlen(pName) + 1];
+    m_animFileIndex = (intptr_t)new char[strlen(pName) + 1];
     strcpy((char*)m_animFileIndex, pName);
 }
 
@@ -228,7 +227,7 @@ rw::Atomic* CClumpModelInfo::SetAtomicRendererCB(rw::Atomic* pAtomic, void* pDat
 
 rw::Frame* CClumpModelInfo::FindFrameFromNameCB(rw::Frame* pFrame, void* pData)
 {
-    if (CGeneral::faststricmp(((RwObjectNameAssoc*)pData)->pName, GetFrameNodeName(pFrame)) == 0)
+    if (StrICmp(((RwObjectNameAssoc*)pData)->pName, GetFrameNodeName(pFrame)) == 0)
     {
         ((RwObjectNameAssoc*)pData)->pObject = (rw::Object*)pFrame;
         return NULL;
@@ -243,7 +242,7 @@ rw::Frame* CClumpModelInfo::FindFrameFromNameCB(rw::Frame* pFrame, void* pData)
 
 rw::Frame* CClumpModelInfo::FindFrameFromNameWithoutIdCB(rw::Frame* pFrame, void* pData)
 {
-    if (CVisibilityPlugins::GetFrameHierarchyId(pFrame) == 0 && CGeneral::faststricmp(((RwObjectNameAssoc*)pData)->pName, GetFrameNodeName(pFrame)) == 0)
+    if (CVisibilityPlugins::GetFrameHierarchyId(pFrame) == 0 && StrICmp(((RwObjectNameAssoc*)pData)->pName, GetFrameNodeName(pFrame)) == 0)
     {
         ((RwObjectNameAssoc*)pData)->pObject = (rw::Object*)pFrame;
         return NULL;
@@ -273,7 +272,7 @@ rw::Frame* CClumpModelInfo::FindFrameFromIdCB(rw::Frame* pFrame, void* pData)
 
 rw::Frame* CClumpModelInfo::FillFrameArrayCB(rw::Frame* pFrame, void* pData)
 {
-    s_native id = CVisibilityPlugins::GetFrameHierarchyId(pFrame);
+    intptr_t id = CVisibilityPlugins::GetFrameHierarchyId(pFrame);
     if (id > 0)
         ((rw::Frame**)pData)[id] = pFrame;
 

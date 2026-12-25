@@ -1,18 +1,21 @@
 #include "PluginApi.h"
 
 #include "../Audio/ScriptAudioStream.h"
+#include "../Core/Charset.h"
+#include "../Core/Console.h"
+#include "../Core/FileMgr.h"
+#include "../Core/Log.h"
+#include "../Core/Platform/platform.h"
 #include "../Core/Timer.h"
 #include "../FrontEnd/Frontend.h"
+#include "../FrontEnd/Hud.h"
+#include "../FrontEnd/Messages.h"
 #include "../FrontEnd/Text.h"
-#include "../GUI/console.h"
-#include "../Network/rakhook.h"
+#include "../GUI/Windows/ConsoleWindow.h"
+#include "../Scripts/Commands.h"
 #include "../Scripts/CustomScript.h"
-#include "../Scripts/Plugins/Cleo.h"
+#include "../Scripts/Script.h"
 #include "../Scripts/ScriptMemory.h"
-#include "../Scripts/commands.h"
-#include "../Scripts/script.h"
-#include "../platform/charset.h"
-#include "../platform/platform.h"
 
 #include <SDL3/SDL.h>
 #include <deque>
@@ -24,9 +27,41 @@
 
 // the last two are the timers, which run on
 #define PLUGIN_THREAD_LOCALS SCRIPT_TIMERA
+#define PLUGIN_MESSAGE_LENGTH 256
+#define MAX_CALLBACK_DEPTH 8
+// a callback that isn't done by then is cut off
+#define MAX_CALLBACK_COMMANDS 1000000
 
-static_assert(RAKHOOK_OUTGOING_RPC == RESAMP_NET_SEND_RPC && RAKHOOK_OUTGOING_PACKET == RESAMP_NET_SEND_PACKET && RAKHOOK_INCOMING_RPC == RESAMP_NET_RECEIVE_RPC &&
-              RAKHOOK_INCOMING_PACKET == RESAMP_NET_RECEIVE_PACKET);
+// a plugin sees the start of the game's script
+#define ASSERT_SCRIPT_FIELD(field, original)                                                                                                                                       \
+    static_assert(offsetof(ReSAMPScript, field) == offsetof(CRunningScript, original) && sizeof(ReSAMPScript::field) == sizeof(CRunningScript::original))
+ASSERT_SCRIPT_FIELD(next, pNext);
+ASSERT_SCRIPT_FIELD(previous, pPrevious);
+ASSERT_SCRIPT_FIELD(name, ScriptName);
+ASSERT_SCRIPT_FIELD(base, BaseAddressOfThisScript);
+ASSERT_SCRIPT_FIELD(pc, PCPointer);
+ASSERT_SCRIPT_FIELD(stack, PCStack);
+ASSERT_SCRIPT_FIELD(stackDepth, StackDepth);
+ASSERT_SCRIPT_FIELD(locals, Locals);
+ASSERT_SCRIPT_FIELD(active, bActive);
+ASSERT_SCRIPT_FIELD(condition, CmpFlag);
+ASSERT_SCRIPT_FIELD(mission, IsThisAMissionScript);
+ASSERT_SCRIPT_FIELD(miniGame, bIsThisAMiniGameScript);
+ASSERT_SCRIPT_FIELD(wakeTime, ActivateTime);
+ASSERT_SCRIPT_FIELD(andOr, AndOrState);
+ASSERT_SCRIPT_FIELD(negated, NotForLatestExpression);
+ASSERT_SCRIPT_FIELD(deathArrestCheck, DeatharrestCheckEnabled);
+ASSERT_SCRIPT_FIELD(deathArrestDone, DoneDeatharrest);
+ASSERT_SCRIPT_FIELD(cutsceneSkip, EndOfScriptedCutscenePC);
+ASSERT_SCRIPT_FIELD(missionLocals, ThisMustBeTheOnlyMissionRunning);
+ASSERT_SCRIPT_FIELD(custom, IsCustomScript);
+static_assert(RESAMP_TYPE_END == ARGLIST_END && RESAMP_TYPE_FLOAT == ARGLIST_FLOAT && RESAMP_TYPE_LABEL == ARGLIST_TEXT_LABEL && RESAMP_TYPE_STRING == ARGLIST_LONG_TEXT_LABEL &&
+              RESAMP_TYPE_LABEL16 == ARGLIST_TEXT_LABEL16 && RESAMP_TYPE_LOCAL_LABEL16_ARRAY == ARGLIST_LOCAL_TEXT_LABEL16_ARRAY);
+
+static CRunningScript* ToGame(ReSAMPScript* script)
+{
+    return (CRunningScript*)script;
+}
 
 static bool s_bScriptsStarted;
 
@@ -70,7 +105,7 @@ public:
             if (bOk)
                 ReadResults(args, count);
             else
-                CConsole::Print("! plugin: opcode %04X crashed (a bad handle?)", opcode & COMMAND_ID_MASK);
+                CLog::Print("! plugin: opcode %04X crashed (a bad handle?)", opcode & COMMAND_ID_MASK);
         }
         for (uint32 address : frame.allocations)
             ScriptMemoryFree(address);
@@ -227,6 +262,32 @@ private:
     size_t m_depth = 0;
 };
 
+struct SCallback
+{
+    CRunningScript* pScript;
+    const bool* pDone;
+};
+
+static void RunCallbackCommands(void* data)
+{
+    const SCallback& callback = *(SCallback*)data;
+    for (int32 i = 0; !*callback.pDone; i++)
+    {
+        if (i == MAX_CALLBACK_COMMANDS)
+        {
+            CLog::Print("! script %.8s: a callback didn't return, cut off", callback.pScript->ScriptName);
+            return;
+        }
+        // a wait, or the script's end
+        if (callback.pScript->ProcessOneCommand())
+        {
+            if (!*callback.pDone && callback.pScript->bActive)
+                CLog::Print("! script %.8s: waited in a callback, cut off", callback.pScript->ScriptName);
+            return;
+        }
+    }
+}
+
 class CPluginScripts final : public IScripts
 {
 public:
@@ -239,6 +300,132 @@ public:
     {
         return index < SIZE_SCRIPT_SPACE / 4 ? (int32_t*)&CTheScripts::ScriptSpace[index * 4] : NULL;
     }
+
+    bool RegisterCommand(uint16_t opcode, ReSAMPScriptProc proc, bool anyNumber) override
+    {
+        return proc && CCustomScripts::RegisterCommand(opcode, (CustomCommandProc)proc, anyNumber);
+    }
+
+    uint16_t GetCommand() override
+    {
+        return (uint16_t)CRunningScript::LastCommand;
+    }
+
+    int32_t* GetParams() override
+    {
+        return ScriptParams;
+    }
+
+    void CollectParams(ReSAMPScript* script, int32_t count) override
+    {
+        if (count > 0 && count <= NUM_SCRIPT_PARAMS)
+            ToGame(script)->CollectParameters((int16)count);
+    }
+
+    void StoreParams(ReSAMPScript* script, int32_t count) override
+    {
+        if (count > 0 && count <= NUM_SCRIPT_PARAMS)
+            ToGame(script)->StoreParameters((int16)count);
+    }
+
+    void ReadText(ReSAMPScript* script, char* buffer, uint8_t size) override
+    {
+        ToGame(script)->ReadTextLabelFromScript(buffer, size);
+    }
+
+    void* GetVariable(ReSAMPScript* script, uint32_t* size) override
+    {
+        uint8* pVariable = (uint8*)ToGame(script)->GetPointerToScriptVariable(SCOPE_DONTMATTER);
+        // the globals', the mission's locals' or its own locals' end
+        uint8* pMissionLocals = (uint8*)CTheScripts::LocalVariablesForCurrentMission;
+        uint8* pEnd = (uint8*)(ToGame(script)->Locals + NUM_LOCAL_VARIABLES);
+        if (pVariable >= CTheScripts::ScriptSpace && pVariable < CTheScripts::ScriptSpace + SIZE_SCRIPT_SPACE)
+            pEnd = CTheScripts::ScriptSpace + SIZE_SCRIPT_SPACE;
+        else if (pVariable >= pMissionLocals && pVariable < pMissionLocals + sizeof(CTheScripts::LocalVariablesForCurrentMission))
+            pEnd = pMissionLocals + sizeof(CTheScripts::LocalVariablesForCurrentMission);
+        if (size)
+            *size = pVariable && pEnd > pVariable ? (uint32_t)(pEnd - pVariable) : 0;
+        return pVariable;
+    }
+
+    void PassParams(ReSAMPScript* script, ReSAMPScript* to) override
+    {
+        ToGame(script)->ReadParametersForNewlyStartedScript(ToGame(to));
+    }
+
+    void SetCondition(ReSAMPScript* script, bool condition) override
+    {
+        ToGame(script)->UpdateCompareFlag(condition);
+    }
+
+    void Jump(ReSAMPScript* script, int32_t label) override
+    {
+        ToGame(script)->UpdatePC(label);
+    }
+
+    void NotSupported(ReSAMPScript* script, uint16_t opcode) override
+    {
+        ToGame(script)->CommandNotSupported(opcode);
+    }
+
+    int32_t* GetLocals(ReSAMPScript* script) override
+    {
+        return ToGame(script)->GetPointerToLocalVariable(0);
+    }
+
+    ReSAMPScript* GetFirst() override
+    {
+        return (ReSAMPScript*)CTheScripts::pActiveScripts;
+    }
+
+    ReSAMPScript* CreateScript(const char* name, const void* code, uint32_t size, uint32_t start, bool mission) override
+    {
+        return (ReSAMPScript*)CCustomScripts::StartCode((const uint8*)code, size, start, name, mission);
+    }
+
+    void EndScript(ReSAMPScript* script) override
+    {
+        if (CCustomScript* pCustom = CCustomScripts::AsCustom(ToGame(script)))
+            CCustomScripts::Terminate(pCustom);
+    }
+
+    bool RunCallback(ReSAMPScript* script, int32_t label, const bool* done) override
+    {
+        CRunningScript* pScript = ToGame(script);
+        if (!pScript->bActive || m_callbackDepth >= MAX_CALLBACK_DEPTH)
+            return false;
+        uint8* pPC = pScript->PCPointer;
+        uint8* aStack[MAX_STACK_DEPTH];
+        memcpy(aStack, pScript->PCStack, sizeof(aStack));
+        uint16 stackDepth = pScript->StackDepth;
+        bool bCondition = pScript->CmpFlag;
+        uint16 andOr = pScript->AndOrState;
+        bool bNegated = pScript->NotForLatestExpression;
+        uint32 wakeTime = pScript->ActivateTime;
+        int16 command = CRunningScript::LastCommand;
+
+        m_callbackDepth++;
+        SCallback callback = {pScript, done};
+        pScript->UpdatePC(label);
+        pScript->AndOrState = 0;
+        pScript->NotForLatestExpression = false;
+        if (!RunGuarded(RunCallbackCommands, &callback))
+            CLog::Print("! script %.8s: a callback crashed in opcode %04X", pScript->ScriptName, CRunningScript::LastCommand);
+        m_callbackDepth--;
+
+        pScript->PCPointer = pPC;
+        memcpy(pScript->PCStack, aStack, sizeof(aStack));
+        pScript->StackDepth = stackDepth;
+        pScript->CmpFlag = bCondition;
+        pScript->AndOrState = andOr;
+        pScript->NotForLatestExpression = bNegated;
+        pScript->ActivateTime = wakeTime;
+        CRunningScript::LastCommand = command;
+        return *done;
+    }
+
+private:
+    int32 m_callbackDepth = 0;
 };
 
 class CPluginScriptMemory final : public IScriptMemory
@@ -285,6 +472,26 @@ public:
     {
         ScriptMemoryWrite(address, (int32)SDL_min(size, 4u), value);
     }
+
+    uint32_t Map(void* pointer, uint32_t size, bool writable) override
+    {
+        return ScriptMemoryMap(pointer, size, writable);
+    }
+
+    void Unmap(uint32_t address) override
+    {
+        ScriptMemoryUnmap(address);
+    }
+
+    uint32_t GetScriptAddress(ReSAMPScript* script) override
+    {
+        return ScriptMemoryScriptAddress(ToGame(script));
+    }
+
+    ReSAMPScript* GetScript(uint32_t address) override
+    {
+        return address ? (ReSAMPScript*)ScriptMemoryScriptAt(address) : NULL;
+    }
 };
 
 struct SPluginCommand
@@ -309,7 +516,7 @@ class CPluginConsole final : public IConsole
 public:
     void Print(const char* text) override
     {
-        CConsole::Print("%s", text);
+        CLog::Print("%s", text);
     }
 
     bool AddCommand(const char* name, const char* description, ReSAMPCommandProc proc, void* user) override
@@ -324,6 +531,26 @@ public:
     bool RemoveCommand(const char* name) override
     {
         return name && s_commands.erase(name) && CConsole::RemoveCommand(name);
+    }
+
+    bool HasCommand(const char* name) override
+    {
+        return CConsole::HasCommand(name);
+    }
+
+    void SetCommandDescription(const char* name, const char* description) override
+    {
+        CConsole::SetCommandDescription(name, description);
+    }
+
+    void Execute(const char* text) override
+    {
+        CConsole::Execute(text);
+    }
+
+    bool IsOpen() override
+    {
+        return CConsoleWindow::IsOpen();
     }
 };
 
@@ -384,6 +611,11 @@ public:
             return NULL;
         return SDL_GetUserFolder(folders[folder]);
     }
+
+    const char* GetUserDirectory() override
+    {
+        return CFileMgr::GetUserDirectory();
+    }
 };
 
 class CPluginText final : public IText
@@ -406,8 +638,46 @@ public:
 
     void SetGameText(const char* key, const char* text) override
     {
-        CCustomScripts::AddText(key, text);
+        TheText.SetCustom(key, text);
     }
+
+    void RemoveGameText(const char* key) override
+    {
+        TheText.RemoveCustom(key);
+    }
+
+    void ShowHelp(const char* text) override
+    {
+        SDL_strlcpy(m_szHelp, text, sizeof(m_szHelp));
+        CHud::SetHelpMessage(m_szHelp, false, false);
+    }
+
+    void ShowBigMessage(const char* text, int32_t time, int32_t style) override
+    {
+        if (style < 0 || style >= NUM_BIG_MESSAGE_ROWS)
+            return;
+        SDL_strlcpy(m_aBigMessages[style], text, sizeof(m_aBigMessages[0]));
+        CMessages::AddBigMessage(m_aBigMessages[style], time, style);
+    }
+
+    void ShowMessage(const char* text, int32_t time, bool now) override
+    {
+        if (now)
+        {
+            SDL_strlcpy(m_szMessageNow, text, sizeof(m_szMessageNow));
+            CMessages::AddMessageJumpQ(m_szMessageNow, time, 0);
+            return;
+        }
+        SDL_strlcpy(m_szMessage, text, sizeof(m_szMessage));
+        CMessages::AddMessage(m_szMessage, time, 0);
+    }
+
+private:
+    // the messages keep the pointer
+    char m_szHelp[PLUGIN_MESSAGE_LENGTH];
+    char m_aBigMessages[NUM_BIG_MESSAGE_ROWS][PLUGIN_MESSAGE_LENGTH];
+    char m_szMessage[PLUGIN_MESSAGE_LENGTH];
+    char m_szMessageNow[PLUGIN_MESSAGE_LENGTH];
 };
 
 class CPluginAudio final : public IAudio
@@ -472,53 +742,6 @@ public:
     void SetEntity(int32_t stream, eReSAMPEntity type, int32_t handle) override
     {
         ScriptAudioStreamLink(stream, PluginApiGetEntity(type, handle));
-    }
-};
-
-class CPluginSamp final : public ISamp
-{
-public:
-    bool AddChatCommand(const char* name, void* owner, ReSAMPCommandProc proc) override
-    {
-        return SampFuncsAddChatCommand(name, owner, proc);
-    }
-
-    bool RemoveChatCommand(const char* name, void* owner) override
-    {
-        return SampFuncsRemoveChatCommand(name, owner);
-    }
-
-    void RemoveChatCommands(void* owner) override
-    {
-        SampFuncsRemoveChatCommands(owner);
-    }
-
-    bool ReadBitStream(uint32_t bitStream, void* data, uint32_t size) override
-    {
-        RakNet::BitStream* pBitStream = SampFuncsGetBitStream(bitStream);
-        return pBitStream && pBitStream->Read((char*)data, (int)size);
-    }
-
-    bool WriteBitStream(uint32_t bitStream, const void* data, uint32_t size) override
-    {
-        RakNet::BitStream* pBitStream = SampFuncsGetBitStream(bitStream);
-        if (pBitStream)
-            pBitStream->Write((const char*)data, (int)size);
-        return pBitStream != NULL;
-    }
-
-    bool ResetBitStream(uint32_t bitStream) override
-    {
-        RakNet::BitStream* pBitStream = SampFuncsGetBitStream(bitStream);
-        if (pBitStream)
-            pBitStream->ResetReadPointer();
-        return pBitStream != NULL;
-    }
-
-    void* GetBitStreamData(uint32_t bitStream) override
-    {
-        RakNet::BitStream* pBitStream = SampFuncsGetBitStream(bitStream);
-        return pBitStream ? pBitStream->GetData() : NULL;
     }
 };
 
@@ -604,7 +827,32 @@ public:
 
     ISamp* GetSamp() override
     {
-        return &m_samp;
+        return PluginApiGetSamp();
+    }
+
+    ISampScreen* GetSampScreen() override
+    {
+        return PluginApiGetSampScreen();
+    }
+
+    IGui* GetGui() override
+    {
+        return PluginApiGetGui();
+    }
+
+    IPeds* GetPeds() override
+    {
+        return PluginApiGetPeds();
+    }
+
+    IVehicles* GetVehicles() override
+    {
+        return PluginApiGetVehicles();
+    }
+
+    ICamera* GetCamera() override
+    {
+        return PluginApiGetCamera();
     }
 
     IGame* GetGame() override
@@ -620,7 +868,6 @@ private:
     CPluginFiles m_files;
     CPluginText m_text;
     CPluginAudio m_audio;
-    CPluginSamp m_samp;
 };
 
 IReSAMP* GetPluginApi()
@@ -661,27 +908,6 @@ void PluginApiSubmitDraws()
             CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame++] = rectangle;
     s_introTexts.clear();
     s_introRectangles.clear();
-}
-
-static PluginNetProc s_pNetProc;
-
-static bool OnRakHook(int type, tRakHookData* pData, uint32 handle)
-{
-    ReSAMPNetMessage message = {};
-    message.type = (eReSAMPNet)type;
-    message.id = pData->id;
-    message.bitStream = handle;
-    message.priority = pData->priority;
-    message.reliability = pData->reliability;
-    message.orderingChannel = pData->orderingChannel;
-    message.shiftTimestamp = pData->bShiftTimestamp;
-    return s_pNetProc(message);
-}
-
-void PluginApiSetNetHandler(PluginNetProc proc)
-{
-    s_pNetProc = proc;
-    SampFuncsSetPluginRakHook(proc ? OnRakHook : NULL);
 }
 
 void PluginApiInitialise()

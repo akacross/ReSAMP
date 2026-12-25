@@ -15,7 +15,7 @@ Goals: cross-platform, fixes and improvements, a base for modding and scripts.
 ## Status
 
 The multiplayer is complete (0.3.7-R5).\
-CLEO 4.4.4 and SAMPFUNCS 5.7.1 are built in, MoonLoader 0.26.5 comes as a plugin (`plugins/moonloader.dll2`, `.so2` on Linux, none on macOS yet):\
+CLEO 4.4.4, SAMPFUNCS 5.7.1 and MoonLoader 0.26.5 come as plugins in `plugins` (`.dll2`, `.so2` on Linux and macOS, no MoonLoader on macOS yet):\
 their scripts run as they are, with the opcodes and functions that touch the original's 32-bit memory or the cut single player left out, see
 [unsupported opcodes](docs/unsupported-opcodes.md).
 
@@ -34,7 +34,7 @@ their scripts run as they are, with the opcodes and functions that touch the ori
 - F7 hides the chat, then the HUD too.
 - Sky fix (skygrad).
 - Mod Loader built in, reading the `modloader` folder.
-- CLEO 4.4.4 and SAMPFUNCS 5.7.1 built in, MoonLoader 0.26.5 as a plugin, without the [unsupported opcodes](docs/unsupported-opcodes.md).
+- CLEO 4.4.4, SAMPFUNCS 5.7.1 and MoonLoader 0.26.5 as plugins, without the [unsupported opcodes](docs/unsupported-opcodes.md).
 - A C++ plugin API for libraries in the game's folder or its `plugins`, see [plugins](docs/plugins.md) and [the API](docs/api.md).
 - A SAMPFUNCS-like console and a debug overlay.
 
@@ -54,7 +54,6 @@ Everything is optional and off by default. The settings menu opens on F11.
 - RealSkybox (by JuniorDjjr), adapted.
 - SkyGFX's wind plugin for models.
 - NVIDIA Reflex.
-- FSR upscaling and frame generation on Vulkan: build with `-DLIBRW_AMD_FSR=ON` (off by default).
 
 ## Building
 
@@ -81,6 +80,13 @@ release from `master`. The other configurations are built by hand: Actions, buil
 
 Put the executable in your GTA San Andreas folder together with SA-MP's client files.
 
+The game's files are taken from the working folder, so a build runs without copying it, its plugins are found next to it:
+
+```sh
+cd "GTA San Andreas"
+/path/to/ReSAMP/build/binaries/x64-vulkan/RelWithDebInfo/gta_sa.exe
+```
+
 macOS: the builds aren't notarized, so a downloaded one has to be let through once, in the game's folder:
 
 ```sh
@@ -105,6 +111,17 @@ Without arguments an empty game starts, with no server. To connect:
 ```sh
 ./gta_sa.exe -c -h 127.0.0.1 -p 7777 -n Player
 ```
+
+### Compressed images
+
+`imgzst` packs the `.img` archives, about half the size:
+
+```sh
+./imgzst.exe models/gta3.img models/gta_int.img models/player.img SAMP/SAMP.img
+```
+
+It writes `gta3.img.zst` and so on next to them and deletes nothing. The game reads a `.img.zst` only when the `.img`
+isn't there, so remove the `.img` yourself. `imgzst -d` or `zstd -d` unpacks it back.
 
 ## Authors
 

@@ -1,39 +1,39 @@
 #include "World.h"
 
-#include "../../Buildings/IplStore.h"
-#include "../../Clothes/clothes.h"
-#include "../../Control/entryexits.h"
-#include "../../Control/garages.h"
-#include "../../Control/restart.h"
-#include "../../Core/Camera.h"
-#include "../../Core/Clock.h"
-#include "../../Core/Pad.h"
-#include "../../Core/Pools.h"
-#include "../../Core/Stats.h"
+#include "../../Core/Maths/Maths.h"
+#include "../../Core/Maths/Rect.h"
 #include "../../Core/Timer.h"
-#include "../../Core/World.h"
-#include "../../Effects/fxManager.h"
 #include "../../FrontEnd/Frontend.h"
 #include "../../FrontEnd/Hud.h"
 #include "../../FrontEnd/Messages.h"
 #include "../../FrontEnd/Text.h"
-#include "../../Maths/Maths.h"
-#include "../../Maths/Rect.h"
 #include "../../ModelInfo/ModelInfo.h"
 #include "../../ModelInfo/VehicleModelInfo.h"
-#include "../../Network/netgame.h"
-#include "../../Objects/Object.h"
+#include "../../Network/NetGame.h"
+#include "../../Peds/Clothes/Clothes.h"
+#include "../../Peds/Input/Pad.h"
 #include "../../Peds/PedIntelligence.h"
+#include "../../Peds/Player.h"
 #include "../../Peds/PlayerPed.h"
+#include "../../Peds/Respawn.h"
+#include "../../Peds/Stats.h"
+#include "../../Peds/Tasks/TaskPlayer.h"
 #include "../../Peds/Wanted.h"
-#include "../../Peds/player.h"
-#include "../../Renderer/Streaming.h"
-#include "../../Renderer/weather.h"
-#include "../../Renderer/zonecull.h"
-#include "../../Task/TaskPlayer.h"
+#include "../../Renderer/World/Effects/FxManager.h"
 #include "../../Vehicles/Heli.h"
 #include "../../Vehicles/Vehicle.h"
-#include "../script.h"
+#include "../../World/Buildings/IplStore.h"
+#include "../../World/Camera/Camera.h"
+#include "../../World/EntryExits.h"
+#include "../../World/Garages.h"
+#include "../../World/Objects/Object.h"
+#include "../../World/Pools.h"
+#include "../../World/Streaming/Streaming.h"
+#include "../../World/Weather/Clock.h"
+#include "../../World/Weather/Weather.h"
+#include "../../World/World.h"
+#include "../../World/ZoneCull.h"
+#include "../Script.h"
 
 #include <tracy/Tracy.hpp>
 
@@ -149,7 +149,7 @@ static const tGarageType s_garageTypes[] = {
 
 static uint32 s_nNextStatReset;
 
-// opcode helpers: each mirrors its handler in Control/script*.cpp
+// opcode helpers: each mirrors its handler in Scripts/script*.cpp
 
 static int32 GetModelIndex(const char* pName)
 {
@@ -425,7 +425,7 @@ void CScriptWorld::InitInitial()
     if (garageIndex >= 0)
         CGarages::DeActivateGarage(garageIndex);
 
-    CRestart::AddHospitalRestartPoint(CVector(2488.56f, -1666.86f, 12.8757f), 200.0f, 0);
+    CRespawn::SetPoint(CVector(2488.56f, -1666.86f, 12.8757f), 200.0f);
 
     CObject* pObj;
     for (uint32 i = 0; i < WORLD_ARRAY_SIZE(s_initialObjects); i++)

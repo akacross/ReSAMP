@@ -2,25 +2,24 @@
 // original's watcher.cpp, its journal and the plugins' reinstalls). The watcher only tells; the refresh runs at the
 // frame's start, from Idle
 #include "../Collision/SurfaceTable.h"
-#include "../Control/shopping.h"
 #include "../Core/FileMgr.h"
+#include "../Core/Platform/platform.h"
+#include "../Core/Threading/Thread.h"
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/Hud.h"
 #include "../FrontEnd/Radar.h"
 #include "../FrontEnd/Text.h"
 #include "../ModelInfo/PedModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../Objects/ObjectData.h"
-#include "../Pipes/PC_PlantsMgr.h"
-#include "../Renderer/TimeCycle.h"
-#include "../Renderer/font.h"
-#include "../Task/TaskAttack.h"
-#include "../Vehicles/WaterLevel.h"
-#include "../Vehicles/handlingMgr.h"
+#include "../Peds/Tasks/TaskAttack.h"
+#include "../Renderer/Font.h"
+#include "../Vehicles/HandlingMgr.h"
 #include "../Weapons/WeaponInfo.h"
-#include "../platform/platform.h"
-
-#include <cstdlib>
+#include "../World/Objects/ObjectData.h"
+#include "../World/Plants/PC_PlantsMgr.h"
+#include "../World/Shopping.h"
+#include "../World/Water/WaterLevel.h"
+#include "../World/Weather/TimeCycle.h"
 #include "DataMerge.h"
 #include "ModAudio.h"
 #include "ModFiles.h"
@@ -185,8 +184,6 @@ static void TakeBurst(const std::string& root, CWatchBurst& burst)
 
 static void WatcherThread(DirectoryWatcher* pWatcher, std::string root)
 {
-    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);
-
     CWatchBurst burst = CWatchBurst();
     bool bPending = false;
     uint64 lastChange = 0;
@@ -244,7 +241,7 @@ void CModLoader::UpdateWatcher()
         Log("Warning: The mods' folder can't be watched for changes.");
         return;
     }
-    s_watcher = std::thread(WatcherThread, s_pWatcher, GetRootPath());
+    s_watcher = CThread::Start("Mod watcher", THREADPRIORITY_LOW, WatcherThread, s_pWatcher, GetRootPath());
     // a return out of GameMain before CModLoader::Shutdown leaves the thread running: std::thread's destructor
     // would call std::terminate. registered after s_watcher was made, atexit's runs before its destructor
     static bool s_bStopAtExit = (atexit([] { CModLoader::StopWatcher(); }), true);
@@ -329,8 +326,6 @@ void CModLoader::Process()
 // std.data's reloads of what the game reads after it's loaded, false for a file that takes a restart
 static bool ReloadDataFile(const std::string& gamePath)
 {
-    CFileMgr::SetDir("");
-
     if (gamePath == "data/handling.cfg")
         mod_HandlingManager.Initialise();
     else if (gamePath == "data/carcols.dat")
@@ -366,7 +361,7 @@ static bool ReloadDataFile(const std::string& gamePath)
     else if (gamePath == "data/timecyc.dat")
         CTimeCycle::Initialise(false);
     else if (gamePath == "data/fonts.dat")
-        CFont::LoadFontValues();
+        CFont::LoadFontValues(CModData::GetPath("DATA\\FONTS.DAT"));
     else
         return false;
     return true;
@@ -411,7 +406,7 @@ void CModLoader::Refresh(bool bConfig)
     CModFiles::Rescan();
     CModData::Rescan();
     CModStreaming::Refresh();
-    CModAudio::Rescan();
+    ModAudio.Rescan();
 
     CModFiles::GetStamps(filesAfter);
     CModData::GetStamps(dataAfter);
@@ -453,7 +448,7 @@ void CModLoader::Refresh(bool bConfig)
     if (bFonts)
     {
         CFont::Shutdown();
-        CFont::Initialise();
+        CHud::InitialiseFont();
         Log("Reloaded the fonts");
     }
     if (bFrontend)

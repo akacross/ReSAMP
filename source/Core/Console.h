@@ -1,0 +1,211 @@
+#pragma once
+
+#include "_types.h"
+
+#include <string>
+#include <vector>
+
+class CIniFile;
+
+// the console's base: its lines, commands, variables and macros. It knows nothing of the game, which adds its own on top,
+// and nothing of the window (GUI/Windows/ConsoleWindow.h)
+
+enum eConVarFlags
+{
+    CVAR_SAVE = 1 << 0,    // kept in the ini
+    CVAR_RESTART = 1 << 1, // takes effect on the next start
+    CVAR_OPTION = 1 << 2,  // a bool with a checkbox in the options window
+    CVAR_TOGGLE = 1 << 3,  // a bool, its name alone switches it
+};
+
+// a variable of any type, all of them are in a list by name
+class CConVarBase
+{
+public:
+    // after a change, not for a file's value
+    typedef void (*ChangeProc)(CConVarBase& variable);
+
+    CConVarBase(const CConVarBase&) = delete;
+    CConVarBase& operator=(const CConVarBase&) = delete;
+
+    static CConVarBase* GetFirst();
+    CConVarBase* GetNext() const
+    {
+        return m_pNext;
+    }
+    static CConVarBase* Find(const char* pName);
+
+    const char* GetName() const
+    {
+        return m_pName;
+    }
+    const char* GetDescription() const
+    {
+        return m_pDescription;
+    }
+    bool HasFlag(eConVarFlags flag) const
+    {
+        return (m_flags & flag) != 0;
+    }
+
+    virtual std::string GetText() const = 0;
+    virtual std::string GetDefaultText() const = 0;
+    // "0.1 to 4", empty without
+    virtual std::string GetLimitsText() const = 0;
+    // false if the text's no value of its type
+    virtual bool SetText(const char* pText) = 0;
+    // a file's value, one that's no value of its type leaves it as it is
+    virtual void LoadText(const char* pText) = 0;
+    virtual void Reset() = 0;
+    // between 0 and 1, off and on
+    virtual void Toggle() = 0;
+
+protected:
+    CConVarBase(const char* pName, const char* pDescription, int32 flags, ChangeProc pChangeProc);
+    void Changed();
+
+private:
+    const char* m_pName;
+    const char* m_pDescription;
+    int32 m_flags;
+    ChangeProc m_pChangeProc;
+    CConVarBase* m_pNext;
+};
+
+// a static of the file that uses it, there's no list to add it to: static CConVar s_fps("fps", false, "Show fps counter",
+// CVAR_SAVE). T is bool, int32 or float, the default's
+template <typename T>
+class CConVar : public CConVarBase
+{
+public:
+    CConVar(const char* pName, T defaultValue, const char* pDescription, int32 flags = 0, ChangeProc pChangeProc = NULL);
+    // a value past the limits becomes the limit
+    CConVar(const char* pName, T defaultValue, T min, T max, const char* pDescription, int32 flags = 0, ChangeProc pChangeProc = NULL);
+
+    T Get() const
+    {
+        return m_value;
+    }
+    void Set(T value);
+    T GetMin() const
+    {
+        return m_min;
+    }
+    T GetMax() const
+    {
+        return m_max;
+    }
+
+    std::string GetText() const override;
+    std::string GetDefaultText() const override;
+    std::string GetLimitsText() const override;
+    bool SetText(const char* pText) override;
+    void LoadText(const char* pText) override;
+    void Reset() override;
+    void Toggle() override;
+
+protected:
+    virtual std::string ValueToText(T value) const;
+    virtual bool TextToValue(const char* pText, T& value) const;
+
+private:
+    T Limit(T value) const;
+
+    T m_value;
+    T m_default;
+    T m_min;
+    T m_max;
+    bool m_bLimits;
+};
+
+// a number whose values have names, the console and the files take either and show the name
+class CConVarList : public CConVar<int32>
+{
+public:
+    template <int32 N>
+    CConVarList(const char* pName, int32 defaultValue, const char* const (&aNames)[N], const char* pDescription, int32 flags = 0, ChangeProc pChangeProc = NULL) :
+        CConVar<int32>(pName, defaultValue, 0, N - 1, pDescription, flags, pChangeProc), m_pNames(aNames), m_numNames(N)
+    {}
+
+    int32 GetNumNames() const
+    {
+        return m_numNames;
+    }
+    const char* GetValueName(int32 value) const
+    {
+        return m_pNames[value];
+    }
+    std::string GetLimitsText() const override;
+
+protected:
+    std::string ValueToText(int32 value) const override;
+    bool TextToValue(const char* pText, int32& value) const override;
+
+private:
+    const char* const* m_pNames;
+    int32 m_numNames;
+};
+
+enum eConsoleCompletion
+{
+    COMPLETION_BUILT_IN,
+    COMPLETION_COMMAND,
+    COMPLETION_VARIABLE,
+    COMPLETION_MACRO,
+};
+
+// what a typed text can become, pText is good until a command's added or removed
+struct ConsoleCompletion
+{
+    const char* pText;
+    eConsoleCompletion type;
+};
+
+// the ini's section of the variables
+#define CONSOLE_SECTION "console"
+
+// a command's handler, params is what follows its name and the space
+typedef void (*ConsoleCommandProc)(const char* params);
+// a line that's no command's, true if it took it
+typedef bool (*ConsoleUnknownCommandProc)(const char* line);
+// one proc for many commands (sampfuncs' script commands)
+typedef void (*ConsoleNamedCommandProc)(const char* name, const char* params);
+
+class CConsole
+{
+public:
+    // the ini's variables and macros, the log's lines from here on
+    static void Init(const char* pIniPath);
+    // std::cout, std::cerr and the debug output print here, std::cin reads what's typed
+    static void HookStreams();
+    // the streams back, the variables to the ini
+    static void Shutdown();
+
+    static CIniFile& GetIni();
+    static void SaveIni();
+
+    // the printed lines are numbered from the start, the oldest go with time: adds those from this number on, with their
+    // {RRGGBB} tags, and gives the number of the oldest one there is
+    static uint64 GetLines(uint64 from, std::vector<std::string>& lines);
+    static void Clear();
+
+    // the built in ones are first in cmdlist and can't be removed
+    static void AddCommand(const char* name, const char* description, ConsoleCommandProc proc, bool bBuiltIn = false);
+    static void AddNamedCommand(const char* name, const char* description, ConsoleNamedCommandProc proc);
+    // false for a built in one or none
+    static bool RemoveCommand(const char* name);
+    // a variable's name is taken too
+    static bool HasCommand(const char* name);
+    static void SetCommandDescription(const char* name, const char* description);
+    static void SetUnknownCommandHandler(ConsoleUnknownCommandProc proc);
+    static void FindCompletions(const char* text, std::vector<ConsoleCompletion>& completions);
+
+    // a line, or a few with ';' between them
+    static void Execute(const char* text);
+    // a file's lines, its name is from the ini's folder, with or without .cfg. False if there's none
+    static bool ExecuteFile(const char* name);
+    // a line the user typed: std::cin's if a thread waits on it, else executed and kept in the history
+    static void Submit(const char* text);
+    // the submitted lines, the oldest first
+    static const std::vector<std::string>& GetHistory();
+};

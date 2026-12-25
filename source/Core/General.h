@@ -1,14 +1,8 @@
 #pragma once
 
-#include "dma.h"
+#include "_types.h"
 
 #include <stdlib.h>
-#include <string.h>
-
-// the crt's old name; posix has its own
-#if defined(COMPILER_MSVC) || defined(COMPILER_CLANG_CL)
-#define strcasecmp stricmp
-#endif
 
 inline int32 align4bytes(int32 value)
 {
@@ -49,18 +43,4 @@ public:
         float num = GetRandomNumber16() * (1.0f / 32768.0f);
         return (int32)(num * (max - min)) + min;
     }
-    static float GetAngleBetweenPoints(float fX1, float fY1, float fX2, float fY2);
-    static float GetRadianAngleBetweenPoints(float fX1, float fY1, float fX2, float fY2);
-    static float LimitAngle(float fLimitAngle);
-    static float LimitRadianAngle(float fLimitAngle);
-    static float GetATanOfXY(float X, float Y);
-    static int faststrcmp(const char* pString1, const char* pString2)
-    {
-        return strcmp(pString1, pString2);
-    }
-    static int faststricmp(const char* pString1, const char* pString2)
-    {
-        return stricmp(pString1, pString2);
-    }
-    static bool SolveQuadratic(const float a, const float b, const float c, float& xminus, float& xplus);
 };

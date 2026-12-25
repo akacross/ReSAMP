@@ -1,7 +1,8 @@
 #include "PluginManager.h"
 
-#include "../GUI/console.h"
-#include "../platform/platform.h"
+#include "../Core/Log.h"
+#include "../Core/Platform/platform.h"
+#include "../Scripts/CustomScript.h"
 #include "PluginApi.h"
 
 #include <SDL3/SDL.h>
@@ -19,16 +20,6 @@
 
 static std::vector<IPlugin*> s_plugins;
 static bool s_bInitialised;
-
-static bool OnNetMessage(const ReSAMPNetMessage& message)
-{
-    for (IPlugin* pPlugin : s_plugins)
-    {
-        if (!pPlugin->OnNetMessage(message))
-            return false;
-    }
-    return true;
-}
 
 static SDL_EnumerationResult SDLCALL AddPlugin(void* userdata, const char*, const char* file)
 {
@@ -52,7 +43,7 @@ static void LoadPlugin(const std::string& directory, const std::string& file)
     SDL_SharedObject* pLibrary = SDL_LoadObject((directory + file).c_str());
     if (!pLibrary)
     {
-        CConsole::Print("! plugin: %s didn't load: %s", file.c_str(), SDL_GetError());
+        CLog::Print("! plugin: %s didn't load: %s", file.c_str(), SDL_GetError());
         return;
     }
 
@@ -60,7 +51,7 @@ static void LoadPlugin(const std::string& directory, const std::string& file)
     auto create = (ReSAMPPluginCreateProc)SDL_LoadFunction(pLibrary, "ReSAMPPluginCreate");
     if (!getApiVersion || !create)
     {
-        CConsole::Print("! plugin: %s isn't a ReSAMP plugin", file.c_str());
+        CLog::Print("! plugin: %s isn't a ReSAMP plugin", file.c_str());
         SDL_UnloadObject(pLibrary);
         return;
     }
@@ -70,7 +61,7 @@ static void LoadPlugin(const std::string& directory, const std::string& file)
     bool bFits = version == RESAMP_API_VERSION || (version != 0 && version < RESAMP_API_VERSION);
     if (!bFits)
     {
-        CConsole::Print("! plugin: %s is for api %u, the game has %u", file.c_str(), version, (uint32)RESAMP_API_VERSION);
+        CLog::Print("! plugin: %s is for api %u, the game has %u", file.c_str(), version, (uint32)RESAMP_API_VERSION);
         SDL_UnloadObject(pLibrary);
         return;
     }
@@ -79,11 +70,11 @@ static void LoadPlugin(const std::string& directory, const std::string& file)
     IPlugin* pPlugin = create();
     if (!pPlugin || !pPlugin->OnLoad(GetPluginApi()))
     {
-        CConsole::Print("! plugin: %s refused to load", file.c_str());
+        CLog::Print("! plugin: %s refused to load", file.c_str());
         return;
     }
     s_plugins.push_back(pPlugin);
-    CConsole::Print("* plugin: %s loaded (%s)", pPlugin->GetName(), file.c_str());
+    CLog::Print("* plugin: %s loaded (%s)", pPlugin->GetName(), file.c_str());
 }
 
 void CPluginManager::Initialise()
@@ -98,8 +89,12 @@ void CPluginManager::Initialise()
     std::string root = current ? current : "";
     SDL_free(current);
 
+    // the build's own, for a game started from its folder with an executable that's elsewhere
+    const char* base = SDL_GetBasePath();
+    std::string built = std::string(base ? base : root) + "plugins" + PATH_SEPARATOR_STRING;
+
     std::vector<std::string> loaded;
-    for (const std::string& directory : {root, root + "plugins" + PATH_SEPARATOR_STRING})
+    for (const std::string& directory : {root, root + "plugins" + PATH_SEPARATOR_STRING, built})
     {
         for (const std::string& name : FindPlugins(directory))
         {
@@ -107,22 +102,22 @@ void CPluginManager::Initialise()
             auto isSame = [&](const std::string& other) { return SDL_strcasecmp(other.c_str(), name.c_str()) == 0; };
             if (std::any_of(loaded.begin(), loaded.end(), isSame))
             {
-                CConsole::Print("! plugin: plugins/%s skipped, the game's folder has one too", name.c_str());
+                if (directory != built)
+                    CLog::Print("! plugin: plugins/%s skipped, the game's folder has one too", name.c_str());
                 continue;
             }
             loaded.push_back(name);
             LoadPlugin(directory, name);
         }
     }
-    if (!s_plugins.empty())
-        PluginApiSetNetHandler(OnNetMessage);
 }
 
 void CPluginManager::Shutdown()
 {
-    PluginApiSetNetHandler(NULL);
     for (auto it = s_plugins.rbegin(); it != s_plugins.rend(); ++it)
         (*it)->OnShutdown();
+    // while they still get its events
+    CCustomScripts::Shutdown();
     s_plugins.clear();
 }
 
@@ -149,6 +144,64 @@ void CPluginManager::Present()
 {
     for (IPlugin* pPlugin : s_plugins)
         pPlugin->OnPresent();
+}
+
+void CPluginManager::ScriptsStart()
+{
+    if (!s_plugins.empty())
+    {
+        PluginApiHookNet(true);
+        PluginApiHookGui(true);
+    }
+    for (IPlugin* pPlugin : s_plugins)
+        pPlugin->OnScriptsStart();
+}
+
+void CPluginManager::ScriptsStop()
+{
+    for (IPlugin* pPlugin : s_plugins)
+        pPlugin->OnScriptsStop();
+    PluginApiHookNet(false);
+    PluginApiHookGui(false);
+    PluginApiFreeBitStreams();
+    PluginApiForgetEntities();
+}
+
+void CPluginManager::ScriptsProcessed()
+{
+    if (s_plugins.empty())
+        return;
+    PluginApiProcessSamp();
+    for (IPlugin* pPlugin : s_plugins)
+        pPlugin->OnScriptsProcessed();
+}
+
+void CPluginManager::ScriptEnded(CRunningScript* pScript)
+{
+    for (IPlugin* pPlugin : s_plugins)
+        pPlugin->OnScriptEnded((ReSAMPScript*)pScript);
+}
+
+bool CPluginManager::NetMessage(ReSAMPNetMessage& message)
+{
+    for (IPlugin* pPlugin : s_plugins)
+    {
+        if (!pPlugin->OnNetMessage(message))
+            return false;
+    }
+    return true;
+}
+
+void CPluginManager::GuiDraw()
+{
+    for (IPlugin* pPlugin : s_plugins)
+        pPlugin->OnGuiDraw();
+}
+
+void CPluginManager::DialogResponse(int32_t id, int32_t button, int32_t item, const char* input)
+{
+    for (IPlugin* pPlugin : s_plugins)
+        pPlugin->OnDialogResponse(id, button, item, input);
 }
 
 bool CPluginManager::WindowMessage(uint32_t message, uintptr_t wparam, intptr_t lparam)

@@ -1,50 +1,50 @@
 #include "Hud.h"
 #include "../Scripts/ScriptMemoryGame.h"
 
+#include "../App/Skeleton.h"
 #include "../Audio/AudioEngine.h"
-#include "../Audio/PC/GameAudioEvents.h"
-#include "../Control/entryexits.h"
-#include "../Control/gamelogic.h"
-#include "../Control/garages.h"
-#include "../Core/Camera.h"
-#include "../Core/Clock.h"
-#include "../Core/Debug.h"
-#include "../Core/Game.h"
+#include "../Audio/GameAudioEvents.h"
 #include "../Core/KeyGen.h"
-#include "../Core/Pad.h"
-#include "../Core/Stats.h"
+#include "../Core/Maths/Maths.h"
+#include "../Core/Maths/Vector2D.h"
 #include "../Core/Timer.h"
-#include "../Core/World.h"
-#include "../Core/zones.h"
-#include "../GUI/gui.h"
-#include "../Maths/Maths.h"
-#include "../Maths/Vector2D.h"
+#include "../GUI/Gui.h"
+#include "../ModLoader/DataMerge.h"
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../Peds/Input/Pad.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Peds/Player.h"
 #include "../Peds/PlayerPed.h"
+#include "../Peds/Stats.h"
+#include "../Peds/Tasks/TaskAttack.h"
 #include "../Peds/Wanted.h"
-#include "../Peds/player.h"
 #include "../Renderer/Draw.h"
+#include "../Renderer/Font.h"
 #include "../Renderer/Im2dCache.h"
 #include "../Renderer/RenderZone.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/RwStuff/TxdStore.h"
+#include "../Renderer/ScreenScale.h"
 #include "../Renderer/Sprite.h"
-#include "../Renderer/font.h"
-#include "../Renderer/sprite2d.h"
-#include "../RwStuff/TxdStore.h"
-#include "../RwStuff/handy.h"
-#include "../Scripts/script.h"
-#include "../Task/TaskAttack.h"
+#include "../Renderer/Sprite2d.h"
+#include "../Scripts/Script.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/WeaponInfo.h"
+#include "../World/Camera/Camera.h"
+#include "../World/EntryExits.h"
+#include "../World/Game.h"
+#include "../World/Garages.h"
+#include "../World/Weather/Clock.h"
+#include "../World/World.h"
+#include "../World/Zones.h"
 #include "Frontend.h"
 #include "HudColour.h"
 #include "MenuSystem.h"
 #include "Messages.h"
 #include "OnscreenTimer.h"
 #include "Radar.h"
-#include "ScreenScale.h"
 #include "Text.h"
 
 #include <tracy/Tracy.hpp>
@@ -104,6 +104,43 @@ float BigMessageAlpha[NUM_BIG_MESSAGE_ROWS];
 int16 OddJob2Timer;
 float OddJob2XOffset;
 float OddJob2OffTimer;
+
+// the hud's sprites and their masks
+static sFilename WeaponFilenames[] = {
+    {"fist", "fistm"}, {"siteM16", "siteM16m"}, {"siterocket", "siterocketm"}, {"radardisc", "radardiscA"}, {"radarRingPlane", "radarRingPlaneA"}, {"SkipIcon", "SkipIconA"},
+};
+
+void CHud::InitialiseFont()
+{
+    CFontTokenColours Colours;
+    Colours.Red = HudColour.GetRGBA(HUD_COLOUR_RED);
+    Colours.Green = HudColour.GetRGBA(HUD_COLOUR_GREEN);
+    Colours.Blue = HudColour.GetRGBA(HUD_COLOUR_DARKBLUE);
+    Colours.White = HudColour.GetRGBA(HUD_COLOUR_WHITE);
+    Colours.Yellow = HudColour.GetRGBA(HUD_COLOUR_LIGHTYELLOW);
+    Colours.Purple = HudColour.GetRGBA(HUD_COLOUR_PURPLE);
+    Colours.Black = HudColour.GetRGBA(HUD_COLOUR_BLACK);
+
+    CFont::Initialise(CModData::GetPath("DATA\\FONTS.DAT"), Colours, CMessages::InsertPlayerControlKeysInString);
+}
+
+void CHud::Initialise()
+{
+    int32 hudTxdId;
+    hudTxdId = CTxdStore::AddTxdSlot("hud");
+    CTxdStore::LoadTxd(hudTxdId, "MODELS\\HUD.TXD");
+    CTxdStore::AddRef(hudTxdId);
+    CTxdStore::PushCurrentTxd();
+    CTxdStore::SetCurrentTxd(hudTxdId);
+
+    for (uint8 Counter = 0; Counter < 6; Counter++)
+    {
+        Sprites[Counter].SetTexture(WeaponFilenames[Counter].pBitmapFileName, WeaponFilenames[Counter].pMaskFileName);
+    }
+
+    CTxdStore::PopCurrentTxd();
+    ReInitialise();
+}
 
 void CHud::Shutdown()
 {
@@ -272,7 +309,7 @@ void CHud::DrawHelpText()
             m_HelpMessageQuick = 0;
             m_HelpMessageTimer = 0;
             CMessages::GxtStringCopy(m_HelpMessageToPrint, m_HelpMessage, sizeof(m_HelpMessageToPrint));
-            CFont::SetScaleLang(HUD_SCALE_X(HUD_HELP_SCALE_X), HUD_SCALE_Y(HUD_HELP_SCALE_Y));
+            FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(HUD_HELP_SCALE_X), HUD_SCALE_Y(HUD_HELP_SCALE_Y));
             CFont::SetOrientation(FO_LEFT);
             CFont::SetJustify(false);
             CFont::SetWrapx(HUD_SCALE_X(HUD_HELP_BOX_X) + HUD_SCALE_X(m_HelpBoxWidth - HUD_HELP_BOX_MARGIN));
@@ -345,7 +382,7 @@ void CHud::DrawHelpText()
 
     CFont::SetAlphaFade(fAlpha);
     CFont::SetProportional(true);
-    CFont::SetScaleLang(HUD_SCALE_X(HUD_HELP_SCALE_X), HUD_SCALE_Y(HUD_HELP_SCALE_Y));
+    FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(HUD_HELP_SCALE_X), HUD_SCALE_Y(HUD_HELP_SCALE_Y));
     CFont::SetOrientation(FO_LEFT);
     CFont::SetJustify(false);
     CFont::SetWrapx(HUD_SCALE_X(HUD_HELP_BOX_X) + HUD_SCALE_X(m_HelpBoxWidth - HUD_HELP_BOX_MARGIN));
@@ -470,20 +507,21 @@ void CHud::DrawWeaponAmmo(CPed* pPed, int32 x, int32 y, float fAlpha)
     int32 nAmmo = pPed->GetWeapon()->m_nAmmoTotal;
     int32 nClipSize = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill())->m_nAmmo;
 
+    char ammo[32];
     // "spare-clip" for weapons with a real clip (the flamethrower's in tenths), else the total
     if (nClipSize > 1 && nClipSize < 1000)
     {
         if (pPed->GetWeapon()->m_eWeaponType == WEAPONTYPE_FLAMETHROWER)
-            StrPrintf(gString, "%d-%d", MIN(HUD_MAX_AMMO_SHOWN, (nAmmo - pPed->GetWeapon()->GetWeaponAmmoInClip()) / 10), pPed->GetWeapon()->GetWeaponAmmoInClip() / 10);
+            StrPrintf(ammo, "%d-%d", MIN(HUD_MAX_AMMO_SHOWN, (nAmmo - pPed->GetWeapon()->GetWeaponAmmoInClip()) / 10), pPed->GetWeapon()->GetWeaponAmmoInClip() / 10);
         else
-            StrPrintf(gString, "%d-%d", MIN(HUD_MAX_AMMO_SHOWN, nAmmo - pPed->GetWeapon()->GetWeaponAmmoInClip()), pPed->GetWeapon()->GetWeaponAmmoInClip());
+            StrPrintf(ammo, "%d-%d", MIN(HUD_MAX_AMMO_SHOWN, nAmmo - pPed->GetWeapon()->GetWeaponAmmoInClip()), pPed->GetWeapon()->GetWeaponAmmoInClip());
     }
     else
     {
-        StrPrintf(gString, "%d", nAmmo);
+        StrPrintf(ammo, "%d", nAmmo);
     }
 
-    AsciiToGxtChar(gString, gGxtString);
+    AsciiToGxtChar(ammo, gGxtString);
 
     CFont::SetBackground(false, false);
     CFont::SetScale(0.3f * HUD_SCALE_X(1.0f), 0.7f * HUD_SCALE_Y(1.0f));
@@ -717,7 +755,7 @@ void CHud::DrawAreaName()
 
                 CFont::SetProportional(true);
                 CFont::SetBackground(false, false);
-                CFont::SetScaleLang(HUD_SCALE_X(1.2f), HUD_SCALE_Y(1.9f));
+                FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(1.2f), HUD_SCALE_Y(1.9f));
                 CFont::SetEdge(2);
                 CFont::SetOrientation(FO_RIGHT);
                 CFont::SetRightJustifyWrap(HUD_SCALE_X(180.0f));
@@ -925,7 +963,7 @@ void CHud::DrawSubtitles()
 
             AreWeInCutScene = false;
 
-            CFont::SetScaleLang(HUD_SCALE_X(0.58f), HUD_SCALE_Y(1.22f));
+            FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(0.58f), HUD_SCALE_Y(1.22f));
 
             if (CTheScripts::bUseMessageFormatting)
             {
@@ -1130,7 +1168,7 @@ void CHud::DrawOddJobMessage(bool bBeforeFade)
     {
         CFont::SetBackground(false, false);
         CFont::SetJustify(false);
-        CFont::SetScaleLang(HUD_SCALE_X(0.6f), HUD_SCALE_Y(1.35f));
+        FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(0.6f), HUD_SCALE_Y(1.35f));
         CFont::SetOrientation(FO_CENTRE);
         CFont::SetProportional(true);
         CFont::SetCentreSize(HUD_SCALE_X(350.0f));
@@ -1145,7 +1183,7 @@ void CHud::DrawOddJobMessage(bool bBeforeFade)
     {
         CFont::SetBackground(false, false);
         CFont::SetJustify(false);
-        CFont::SetScaleLang(HUD_SCALE_X(1.0f), HUD_SCALE_Y(1.8f));
+        FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(1.0f), HUD_SCALE_Y(1.8f));
         CFont::SetOrientation(FO_CENTRE);
         CFont::SetProportional(true);
         CFont::SetCentreSize(HUD_SCALE_X(500.0f));
@@ -1160,7 +1198,7 @@ void CHud::DrawOddJobMessage(bool bBeforeFade)
     {
         CFont::SetBackground(false, false);
         CFont::SetJustify(false);
-        CFont::SetScaleLang(HUD_SCALE_X(0.6f), HUD_SCALE_Y(1.35f));
+        FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(0.6f), HUD_SCALE_Y(1.35f));
         CFont::SetOrientation(FO_CENTRE);
         CFont::SetProportional(true);
         CFont::SetCentreSize(HUD_SCALE_X(500.0f));
@@ -1224,7 +1262,7 @@ void CHud::DrawOddJobMessage(bool bBeforeFade)
         if (!m_BigMessage[BIG_MESSAGE_TITLE][0])
         {
             CFont::SetBackground(false, false);
-            CFont::SetScaleLang(HUD_SCALE_X(0.6f), HUD_SCALE_Y(1.35f));
+            FrontEndMenuManager.SetFontScaleLang(HUD_SCALE_X(0.6f), HUD_SCALE_Y(1.35f));
             CFont::SetOrientation(FO_CENTRE);
             CFont::SetProportional(true);
             CFont::SetCentreSize(HUD_SCALE_X(500.0f));

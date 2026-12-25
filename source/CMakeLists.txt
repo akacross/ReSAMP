@@ -1,38 +1,36 @@
 add_executable(gta_sa WIN32
-	Network/checkpoints.cpp
-	Archive/ArchiveFiles.cpp
-	Archive/ArchiveFS.cpp
-	Archive/CryptoContext.cpp
-	Archive/Hasher.cpp
-	Archive/KeyPair.cpp
-	Archive/Signer.cpp
-	Archive/TinyEncrypt.cpp
-	Network/actorpool.cpp
-	Network/gangzonepool.cpp
-	Network/labelpool.cpp
-	Network/localplayer.cpp
-	Network/menupool.cpp
-	Network/netgame.cpp
-	Network/offline.cpp
-	Network/netrpc.cpp
+	Network/Checkpoints.cpp
+	Core/Archive/ArchiveFiles.cpp
+	Core/Archive/ArchiveFS.cpp
+	Core/Archive/KeyPair.cpp
+	Core/Archive/Signer.cpp
+	Core/Archive/TinyEncrypt.cpp
+	Network/Pools/ActorPool.cpp
+	Network/Pools/GangZonePool.cpp
+	Network/Pools/LabelPool.cpp
+	Network/LocalPlayer.cpp
+	Network/Pools/MenuPool.cpp
+	Network/NetGame.cpp
+	Network/Offline.cpp
+	Network/NetRPC.cpp
 	Animation/PedAnims.cpp
 	Peds/PedSpecialActions.cpp
-	Maths/GameQuaternion.cpp
+	Core/Maths/GameQuaternion.cpp
 	Weapons/PedShots.cpp
-	Objects/ObjectMaterial.cpp
+	World/Objects/ObjectMaterial.cpp
 	Peds/PedAttachments.cpp
-	Audio/AEAudioMixer.cpp
-	Audio/AEUserTrackDecoder.cpp
+	Audio/Hardware/AEAudioMixer.cpp
+	Audio/Hardware/AEUserTrackDecoder.cpp
 	Audio/AudioStream.cpp
-	Network/objectpool.cpp
-	Network/pickuppool.cpp
-	Network/playerpool.cpp
-	Network/remoteplayer.cpp
-	Network/rakhook.cpp
-	Network/rpcids.cpp
-	Network/scriptrpc.cpp
-	Network/textdrawpool.cpp
-	Network/vehiclepool.cpp
+	Network/Pools/ObjectPool.cpp
+	Network/Pools/PickupPool.cpp
+	Network/Pools/PlayerPool.cpp
+	Network/RemotePlayer.cpp
+	Network/RakHook.cpp
+	Network/RPCIDs.cpp
+	Network/ScriptRPC.cpp
+	Network/Pools/TextDrawPool.cpp
+	Network/Pools/VehiclePool.cpp
 	Animation/AnimBlendAssocGroup.cpp
 	Animation/AnimBlendAssociation.cpp
 	Animation/AnimBlendClumpData.cpp
@@ -42,56 +40,56 @@ add_executable(gta_sa WIN32
 	Animation/AnimBlendUpdate.cpp
 	Animation/AnimManager.cpp
 	Animation/AnimManagerData.cpp
-	Animation/MemoryHeap.cpp
 	Animation/RpAnimBlend.cpp
 	Animation/RpAnimBlendClump.cpp
-	Audio/AEAmbienceTrackManager.cpp
-	Audio/AEAudioChannel.cpp
-	Audio/AEAudioEntity.cpp
+	Audio/Radio/AEAmbienceTrackManager.cpp
+	Audio/Hardware/AEAudioChannel.cpp
+	Audio/Entities/AEAudioEntity.cpp
 	Audio/AEAudioEnvironment.cpp
-	Audio/AEAudioHardwarePC.cpp
-	Audio/AEAudioUtility.cpp
-	Audio/AECollisionAudioEntity.cpp
-	Audio/AEDataStream.cpp
-	Audio/AEDoorAudioEntity.cpp
-	Audio/AEExplosionAudioEntity.cpp
-	Audio/AEFireAudioEntity.cpp
-	Audio/AEFrontendAudioEntity.cpp
-	Audio/AEGlobalWeaponAudioEntity.cpp
-	Audio/AEPCBankLoader.cpp
-	Audio/AEPCTrackLoader.cpp
-	Audio/AEPedAudioEntity.cpp
-	Audio/AEPedSpeechAudioEntity.cpp
-	Audio/AEPoliceScannerAudioEntity.cpp
-	Audio/AEPedWeaponAudioEntity.cpp
-	Audio/AERadioTrackManager.cpp
-	Audio/AEScriptAudioEntity.cpp
-	Audio/AESmoothFadeThread.cpp
+	Audio/Hardware/AEAudioHardware.cpp
+	Audio/Hardware/AEAudioUtility.cpp
+	Audio/Entities/AECollisionAudioEntity.cpp
+	Audio/Hardware/AEDataStream.cpp
+	Audio/Entities/AEDoorAudioEntity.cpp
+	Audio/Entities/AEExplosionAudioEntity.cpp
+	Audio/Entities/AEFireAudioEntity.cpp
+	Audio/Entities/AEFrontendAudioEntity.cpp
+	Audio/Entities/AEGlobalWeaponAudioEntity.cpp
+	Audio/Hardware/AEBankLoader.cpp
+	Audio/Hardware/AETrackLoader.cpp
+	Audio/Entities/AEPedAudioEntity.cpp
+	Audio/Entities/AEPedSpeechAudioEntity.cpp
+	Audio/Entities/AEPoliceScannerAudioEntity.cpp
+	Audio/Entities/AEPedWeaponAudioEntity.cpp
+	Audio/Radio/AERadioTrackManager.cpp
+	Audio/Entities/AEScriptAudioEntity.cpp
+	Audio/Hardware/AESmoothFadeThread.cpp
 	Audio/AESoundManager.cpp
-	Audio/AEStaticChannel_PC.cpp
-	Audio/AEStreamingChannel.cpp
-	Audio/AEStreamingDecoder.cpp
-	Audio/AEStreamThread.cpp
-	Audio/AEStreamTransformer.cpp
-	Audio/AETwinLoopSoundManager.cpp
-	Audio/AEUserRadioTrackManager.cpp
-	Audio/AEVehicleAudioEntity.cpp
-	Audio/AEVorbisDecoder.cpp
-	Audio/AEWaterCannonAudioEntity.cpp
-	Audio/AEWeaponAudioEntity.cpp
-	Audio/AEWeatherAudioEntity.cpp
+	Audio/Hardware/AEStaticChannel.cpp
+	Audio/Hardware/AEStreamingChannel.cpp
+	Audio/Hardware/AEStreamingDecoder.cpp
+	Audio/Hardware/AEStreamThread.cpp
+	Audio/Hardware/AEStreamTransformer.cpp
+	Audio/Entities/AETwinLoopSoundManager.cpp
+	Audio/Radio/AEUserRadioTrackManager.cpp
+	Audio/Entities/AEVehicleAudioEntity.cpp
+	Audio/Hardware/AEVorbisDecoder.cpp
+	Audio/Entities/AEWaterCannonAudioEntity.cpp
+	Audio/Entities/AEWeaponAudioEntity.cpp
+	Audio/Entities/AEWeatherAudioEntity.cpp
 	Audio/AudioEngine.cpp
-	Audio/audiozones.cpp
-	Buildings/Building.cpp
-	Buildings/IplStore.cpp
-	Buildings/RemovedBuildings.cpp
-	Clothes/clothes.cpp
-	Clothes/ClothesBuilder.cpp
-	Collision/ColAccel.cpp
+	Audio/AudioZones.cpp
+	World/Buildings/Building.cpp
+	World/Buildings/IplStore.cpp
+	World/Buildings/RemovedBuildings.cpp
+	Peds/Clothes/Clothes.cpp
+	Peds/Clothes/ClothesBuilder.cpp
 	Collision/ColBox.cpp
 	Collision/ColBvh.cpp
 	Collision/ColLine.cpp
+	Collision/ColLoader.cpp
 	Collision/Collision.cpp
+	Collision/CollisionGrid.cpp
 	Collision/CollisionPlugin.cpp
 	Collision/ColModel.cpp
 	Collision/ColPoint.cpp
@@ -99,86 +97,89 @@ add_executable(gta_sa WIN32
 	Collision/ColStore.cpp
 	Collision/ColTriangle.cpp
 	Collision/TempColModels.cpp
-	Control/autopilot.cpp
-	Control/entryexits.cpp
-	Control/gamelogic.cpp
-	Control/garages.cpp
-	Control/pathfind.cpp
-	Control/pickups.cpp
-	Control/restart.cpp
-	Scripts/script.cpp
-	Scripts/script2.cpp
-	Scripts/script3.cpp
-	Scripts/script4.cpp
-	Scripts/script5.cpp
-	Scripts/script6.cpp
-	Scripts/script7.cpp
-	Scripts/script8.cpp
-	Scripts/script9.cpp
-	Scripts/script10.cpp
-	Scripts/script11.cpp
-	Scripts/script12.cpp
-	Scripts/script13.cpp
+	Vehicles/DriverlessControl.cpp
+	World/EntryExits.cpp
+	Peds/Respawn.cpp
+	World/Garages.cpp
+	World/PathFind.cpp
+	World/Pickups.cpp
+	Scripts/Script.cpp
+	Scripts/Script2.cpp
+	Scripts/Script3.cpp
+	Scripts/Script4.cpp
+	Scripts/Script5.cpp
+	Scripts/Script6.cpp
+	Scripts/Script7.cpp
+	Scripts/Script8.cpp
+	Scripts/Script9.cpp
+	Scripts/Script10.cpp
+	Scripts/Script11.cpp
+	Scripts/Script12.cpp
+	Scripts/Script13.cpp
 	FrontEnd/OnscreenTimer.cpp
-	Control/Route.cpp
-	Control/shopping.cpp
+	Peds/Route.cpp
+	World/Shopping.cpp
 	Scripts/Native/World.cpp
-	Control/trafficlights.cpp
-	Core/Camera.cpp
-	Core/Clock.cpp
-	Core/ControllerConfig.cpp
-	Core/Debug.cpp
+	World/TrafficLights.cpp
+	World/Camera/Camera.cpp
+	World/Weather/Clock.cpp
+	Peds/Input/ControllerConfig.cpp
 	Core/Directory.cpp
 	Core/Exceptions.cpp
-	Core/Dummy.cpp
-	Core/Entity.cpp
-	Core/EntryInfoList.cpp
-	Core/ExtraSettings.cpp
-	Core/FileLoader.cpp
+	World/Objects/Dummy.cpp
+	World/Entity/Entity.cpp
+	World/EntryInfoList.cpp
+	GUI/Menu/ExtraSettings.cpp
+	World/Streaming/FileLoader.cpp
 	Core/FileMgr.cpp
-	Effects/Fire.cpp
-	Core/Game.cpp
-	Core/General.cpp
-	Core/Globals.cpp
-	Core/inifile.cpp
+	World/Fire.cpp
+	World/Game.cpp
 	Core/KeyGen.cpp
-	Core/Main.cpp
-	Core/Pad.cpp
-	Core/CollisionGrid.cpp
-	Core/Physical.cpp
-	Core/Placeable.cpp
-	Peds/player.cpp
-	Core/Pools.cpp
-	Core/PtrList.cpp
-	Core/QuadTree.cpp
-	Core/references.cpp
-	Renderer/Renderer.cpp
-	Effects/Ropes.cpp
-	Core/Stats.cpp
+	Core/StbImage.cpp
+	Core/Console.cpp
+	Core/IniFile.cpp
+	Core/Log.cpp
+	App/Frame.cpp
+	Peds/Input/Pad.cpp
+	World/Entity/Physical.cpp
+	World/Entity/Placeable.cpp
+	Peds/Player.cpp
+	World/Pools.cpp
+	Core/Templates/PtrList.cpp
+	Core/Templates/QuadTree.cpp
+	Core/Threading/JobManager.cpp
+	Core/Threading/Thread.cpp
+	World/References.cpp
+	Renderer/World/Renderer.cpp
+	World/Ropes.cpp
+	Peds/Stats.cpp
 	Collision/SurfaceTable.cpp
-	Renderer/TimeCycle.cpp
+	World/Weather/TimeCycle.cpp
 	Core/Timer.cpp
-	Core/World.cpp
-	Core/zones.cpp
-	Core/ScriptCamera.cpp
-	Effects/fx.cpp
-	Effects/fxEmitter.cpp
-	Effects/fxInfo.cpp
-	Effects/fxInterp.cpp
-	Effects/fxList.cpp
-	Effects/fxLoad.cpp
-	Effects/fxManager.cpp
-	Effects/fxMem.cpp
-	Effects/fxPrim.cpp
-	Effects/fxSystem.cpp
-	Effects/fxUtils.cpp
-	Event/EventHandler.cpp
-	Event/EventGroup.cpp
-	Event/Events.cpp
-	Event/EventSources.cpp
+	World/World.cpp
+	World/Zones.cpp
+	World/Camera/ScriptCamera.cpp
+	Renderer/World/Effects/Fx.cpp
+	Renderer/World/Effects/FxEmitter.cpp
+	Renderer/World/Effects/FxInfo.cpp
+	Renderer/World/Effects/FxInterp.cpp
+	Core/Templates/ItemList.cpp
+	Renderer/World/Effects/FxLoad.cpp
+	Renderer/World/Effects/FxManager.cpp
+	Renderer/World/Effects/FxMem.cpp
+	Renderer/World/Effects/FxPrim.cpp
+	Renderer/World/Effects/FxSystem.cpp
+	Renderer/World/Effects/FxUtils.cpp
+	Renderer/World/Effects/Skidmarks.cpp
+	Renderer/World/Effects/SpecialFX.cpp
+	Renderer/World/Effects/WaterCannon.cpp
+	Peds/Events/EventHandler.cpp
+	Peds/Events/EventGroup.cpp
+	Peds/Events/Events.cpp
 	FrontEnd/Frontend.cpp
 	FrontEnd/Frontend_PC.cpp
 	FrontEnd/Hud.cpp
+	FrontEnd/LoadingScreen.cpp
 	FrontEnd/Menus.cpp
 	FrontEnd/MenuSystem.cpp
 	FrontEnd/Radar.cpp
@@ -189,29 +190,33 @@ add_executable(gta_sa WIN32
 	ModLoader/ModLoader.cpp
 	ModLoader/ModRefresh.cpp
 	ModLoader/ModStreaming.cpp
-	ModLoader/ModLoaderIni.cpp
 	ModLoader/ModLoaderMenu.cpp
 	Plugins/PluginApi.cpp
+	Plugins/PluginCamera.cpp
 	Plugins/PluginGame.cpp
+	Plugins/PluginGui.cpp
 	Plugins/PluginManager.cpp
+	Plugins/PluginPeds.cpp
+	Plugins/PluginSamp.cpp
 	Plugins/PluginScreen.cpp
+	Plugins/PluginVehicles.cpp
 	Plugins/PluginWorld.cpp
-	Interiors/FurnitureManager.cpp
-	Interiors/Interior.cpp
-	Interiors/InteriorBedroom.cpp
-	Interiors/InteriorGroup.cpp
-	Interiors/InteriorKitchen.cpp
-	Interiors/InteriorLounge.cpp
-	Interiors/InteriorManager.cpp
-	Interiors/InteriorOffice.cpp
-	Interiors/InteriorShop.cpp
+	World/Interiors/FurnitureManager.cpp
+	World/Interiors/Interior.cpp
+	World/Interiors/InteriorBedroom.cpp
+	World/Interiors/InteriorGroup.cpp
+	World/Interiors/InteriorKitchen.cpp
+	World/Interiors/InteriorLounge.cpp
+	World/Interiors/InteriorManager.cpp
+	World/Interiors/InteriorOffice.cpp
+	World/Interiors/InteriorShop.cpp
 	Core/CdStream.cpp
-	jpeg/jpeg.cpp
-	Maths/EulerAng.cpp
-	Maths/Maths.cpp
-	Maths/Matrix.cpp
-	Maths/Quaternion.cpp
-	Maths/Vector.cpp
+	Core/ZstdStream.cpp
+	Core/Maths/EulerAng.cpp
+	Core/Maths/Maths.cpp
+	Core/Maths/Matrix.cpp
+	Core/Maths/Quaternion.cpp
+	Core/Maths/Vector.cpp
 	ModelInfo/AtomicModelInfo.cpp
 	ModelInfo/BaseModelInfo.cpp
 	ModelInfo/ClumpModelInfo.cpp
@@ -221,119 +226,118 @@ add_executable(gta_sa WIN32
 	ModelInfo/VehicleModelInfo.cpp
 	ModelInfo/WeaponModelInfo.cpp
 	ModelInfo/ModelUtil.cpp
-	Objects/BreakObject.cpp
+	World/Objects/BreakObject.cpp
 	Scripts/Native/CarMod.cpp
-	Objects/DummyObject.cpp
-	Objects/Object.cpp
-	Objects/ObjectData.cpp
-	Objects/Projectile.cpp
+	World/Objects/DummyObject.cpp
+	World/Objects/Object.cpp
+	World/Objects/ObjectData.cpp
+	World/Objects/Projectile.cpp
 	Peds/CivilianPed.cpp
 	Peds/Ped.cpp
 	Peds/PedFight.cpp
 	Peds/PedGeometryAnalyser.cpp
-	Peds/PedIK.cpp
+	Peds/IK/PedIK.cpp
 	Peds/PedIntelligence.cpp
-	Peds/pedplacement.cpp
+	Peds/PedPlacement.cpp
 	Peds/PedParachute.cpp
 	Peds/PedTaskRecord.cpp
 	Peds/PlayerPed.cpp
 	Peds/PlayerSlots.cpp
 	Peds/PedActions.cpp
 	Peds/PedActors.cpp
-	Pipes/CarFXRenderer.cpp
-	Pipes/CustomBuildingRenderer.cpp
-	Pipes/MBR/CustomBuildingDNPipeline.cpp
-	Pipes/MBR/CustomBuildingPipeline.cpp
-	Pipes/MBR/CustomCarEnvMapPipeline.cpp
-	Pipes/MBR/CustomPipelinesCommon.cpp
-	Pipes/PC_GrassRenderer.cpp
-	Pipes/PC_PlantsMgr.cpp
-	Pipes/PC_PlantsMgr_overlay.cpp
-	Ragdoll/BoneNode.cpp
-	Ragdoll/IKChain.cpp
-	Renderer/2dEffect.cpp
-	Renderer/birds.cpp
-	Renderer/clouds.cpp
-	Renderer/Coronas.cpp
+	Renderer/Pipes/CarFXRenderer.cpp
+	Renderer/Pipes/CustomBuildingRenderer.cpp
+	Renderer/Pipes/CustomBuildingDNPipeline.cpp
+	Renderer/Pipes/CustomBuildingPipeline.cpp
+	Renderer/Pipes/CustomCarEnvMapPipeline.cpp
+	Renderer/Pipes/CustomPipelinesCommon.cpp
+	Renderer/Pipes/PC_GrassRenderer.cpp
+	World/Plants/PC_PlantsMgr.cpp
+	World/Plants/PC_PlantsMgr_overlay.cpp
+	Peds/IK/BoneNode.cpp
+	Peds/IK/IKChain.cpp
+	World/2dEffect.cpp
+	World/Birds.cpp
+	Renderer/World/Clouds.cpp
+	Renderer/World/Coronas.cpp
 	Renderer/CustomCarPlateMgr.cpp
 	Renderer/CustomRoadsignMgr.cpp
 	Renderer/Draw.cpp
-	Renderer/fluff.cpp
-	Renderer/font.cpp
-	Renderer/glass.cpp
-	Renderer/GpuScene.cpp
+	World/Fluff.cpp
+	Renderer/Font.cpp
+	World/Glass.cpp
+	Renderer/World/Frame.cpp
+	Renderer/World/GpuScene.cpp
 	Renderer/Im2dCache.cpp
-	Renderer/mblur.cpp
-	Renderer/MotionVectors.cpp
-	Renderer/Upscaler.cpp
-	Renderer/occlusion.cpp
-	Renderer/PointLights.cpp
-	Renderer/PostEffects.cpp
-	Renderer/CloudLayer.cpp
-	Renderer/RealSkybox.cpp
-	Renderer/RealTimeShadow.cpp
-	Renderer/RtShadows.cpp
-	Renderer/Shadows.cpp
-	Renderer/skidmarks.cpp
-	Renderer/specialfx.cpp
+	Renderer/Gamma.cpp
+	Renderer/MBlur.cpp
+	Renderer/World/Occlusion.cpp
+	Renderer/World/PointLights.cpp
+	Renderer/World/PostEffects.cpp
+	Renderer/World/CloudLayer.cpp
+	Renderer/World/RealSkybox.cpp
+	Renderer/World/RealTimeShadow.cpp
+	Renderer/World/RtShadows.cpp
+	Renderer/World/Shadows.cpp
 	Renderer/Sprite.cpp
-	Renderer/sprite2d.cpp
-	Renderer/StencilShadows.cpp
-	Renderer/streaming.cpp
-	Renderer/watercannon.cpp
-	Renderer/weather.cpp
-	Renderer/windmodifiers.cpp
-	Renderer/worldscan.cpp
-	Renderer/zonecull.cpp
-	Renderer/StreamingUtil.cpp
-	RwStuff/handy.cpp
-	RwStuff/lights.cpp
-	RwStuff/MemoryMgr.cpp
-	RwStuff/NodeNamePlugin.cpp
-	RwStuff/PipelinePlugin.cpp
-	RwStuff/RwCam.cpp
-	RwStuff/TexDb.cpp
-	RwStuff/TxdLoad.cpp
-	RwStuff/TxdStore.cpp
-	RwStuff/VisibilityPlugins.cpp
-	RwStuff/WindPlugin.cpp
-	Task/Task.cpp
-	Task/TaskAnims.cpp
-	Task/TaskAttack.cpp
-	Task/TaskBasic.cpp
-	Task/TaskCar.cpp
-	Task/TaskCarAccessories.cpp
-	Task/TaskCarUtils.cpp
-	Task/TaskCollisionResponse.cpp
-	Task/TaskGoTo.cpp
-	Task/TaskJumpFall.cpp
-	Task/TaskManager.cpp
-	Task/TaskPlayer.cpp
-	Task/TaskSecondary.cpp
+	Renderer/Sprite2d.cpp
+	Renderer/World/StencilShadows.cpp
+	World/Streaming/Streaming.cpp
+	World/Weather/Weather.cpp
+	World/Weather/WindModifiers.cpp
+	Renderer/World/WorldScan.cpp
+	World/ZoneCull.cpp
+	World/Streaming/StreamingUtil.cpp
+	Renderer/RwStuff/Handy.cpp
+	Renderer/RwStuff/Lights.cpp
+	Core/MemoryMgr.cpp
+	Renderer/RwStuff/NodeNamePlugin.cpp
+	Renderer/RwStuff/PipelinePlugin.cpp
+	Renderer/RwStuff/RwCam.cpp
+	Renderer/RwStuff/RwPlugins.cpp
+	Renderer/RwStuff/TexDb.cpp
+	Renderer/RwStuff/TxdLoad.cpp
+	Renderer/RwStuff/TxdStore.cpp
+	Renderer/World/VisibilityPlugins.cpp
+	Renderer/RwStuff/WindPlugin.cpp
+	Peds/Tasks/Task.cpp
+	Peds/Tasks/TaskAnims.cpp
+	Peds/Tasks/TaskAttack.cpp
+	Peds/Tasks/TaskBasic.cpp
+	Peds/Tasks/TaskCar.cpp
+	Peds/Tasks/TaskCarAccessories.cpp
+	Peds/Tasks/TaskCarUtils.cpp
+	Peds/Tasks/TaskCollisionResponse.cpp
+	Peds/Tasks/TaskGoTo.cpp
+	Peds/Tasks/TaskJumpFall.cpp
+	Peds/Tasks/TaskManager.cpp
+	Peds/Tasks/TaskPlayer.cpp
+	Peds/Tasks/TaskSecondary.cpp
 	FrontEnd/Messages.cpp
 	FrontEnd/Text.cpp
-	platform/charset.cpp
+	Core/Charset.cpp
+	Core/CpuInfo.cpp
 	Vehicles/Automobile.cpp
 	Vehicles/Bike.cpp
 	Vehicles/Bmx.cpp
-	Vehicles/boat.cpp
+	Vehicles/Boat.cpp
 	Vehicles/DamageMgr.cpp
-	Vehicles/door.cpp
+	Vehicles/Door.cpp
 	Vehicles/Floater.cpp
-	Vehicles/handlingMgr.cpp
+	Vehicles/HandlingMgr.cpp
 	Vehicles/Heli.cpp
 	Vehicles/MonsterTruck.cpp
 	Vehicles/Planes.cpp
 	Vehicles/QuadBike.cpp
 	Vehicles/Trailer.cpp
-	Vehicles/train.cpp
+	Vehicles/Train.cpp
 	Vehicles/Transmission.cpp
 	Vehicles/Vehicle.cpp
 	Vehicles/VehicleAnimGroupData.cpp
-	Vehicles/WaterCreatures.cpp
-	Vehicles/WaterLevel.cpp
+	World/Water/WaterCreatures.cpp
+	World/Water/WaterLevel.cpp
 	Vehicles/VehicleScript.cpp
-	Pipes/PlantSurfPropMgr.cpp
+	World/Plants/PlantSurfPropMgr.cpp
 	Weapons/BulletInfo.cpp
 	Weapons/Explosion.cpp
 	Weapons/ProjectileInfo.cpp
@@ -341,67 +345,68 @@ add_executable(gta_sa WIN32
 	Weapons/Weapon.cpp
 	Weapons/WeaponEffects.cpp
 	Weapons/WeaponInfo.cpp
-	app/main.cpp
-	app/startuplog.cpp
-	app/window.cpp
-	app/input.cpp
-	app/events.cpp
-	app/keyboard.cpp
-	app/padstate.cpp
-	app/skeleton.cpp
-	platform/platform.cpp
+	App/main.cpp
+	App/StartupLog.cpp
+	App/Window.cpp
+	App/Input/Input.cpp
+	App/Events.cpp
+	App/Input/Keyboard.cpp
+	Peds/Input/PadState.cpp
+	App/Skeleton.cpp
 	Scripts/ScriptConsole.cpp
 	Scripts/CustomScript.cpp
 	Scripts/ScriptMemory.cpp
 	Scripts/ScriptMemoryGame.cpp
-	Scripts/Plugins/Cleo.cpp
-	Scripts/Plugins/FileSystemOperations.cpp
-	Scripts/Plugins/IniFiles.cpp
-	Scripts/Plugins/IntOperations.cpp
-	Scripts/Plugins/SAMPFUNCS.cpp
 	Audio/ScriptAudioStream.cpp
-	GUI/chatbubble.cpp
-	GUI/chatwindow.cpp
-	GUI/cmdprocs.cpp
-	GUI/clientconfig.cpp
-	GUI/cmdwindow.cpp
-	GUI/deathwindow.cpp
-	GUI/dialog.cpp
-	GUI/DXUT/dxutgui.cpp
-	GUI/DXUT/dxutime.cpp
-	GUI/downloadwindow.cpp
-	GUI/DXUT/fontface.cpp
-	GUI/DXUT/fontrender.cpp
-	GUI/GraphicsMenu.cpp
-	GUI/gui.cpp
-	GUI/ImGuiMenu.cpp
-	GUI/console.cpp
-	GUI/DXUT/guibase.cpp
-	GUI/helpdialog.cpp
-	GUI/label.cpp
-	GUI/netstats.cpp
-	Objects/ObjectMaterialText.cpp
-	Objects/ObjectScript.cpp
-	GUI/playertags.cpp
-	GUI/scoreboard.cpp
-	GUI/screenshot.cpp
-	GUI/spawnscreen.cpp
-	GUI/textdraw.cpp
-	GUI/model_preview.cpp
-	GUI/textdrawselection.cpp
-	GUI/objectedit.cpp
+	GUI/Labels/ChatBubble.cpp
+	GUI/Windows/ChatWindow.cpp
+	GUI/Windows/CmdProcs.cpp
+	GUI/ClientConfig.cpp
+	GUI/Windows/CmdWindow.cpp
+	GUI/Windows/DeathWindow.cpp
+	GUI/Windows/Dialog.cpp
+	GUI/DXUT/DXUTGui.cpp
+	GUI/DXUT/DXUTIME.cpp
+	GUI/Windows/DownloadWindow.cpp
+	GUI/DXUT/FontFace.cpp
+	GUI/DXUT/FontRender.cpp
+	GUI/Menu/GraphicsMenu.cpp
+	GUI/Gui.cpp
+	GUI/Menu/ImGuiMenu.cpp
+	GUI/Windows/ConsoleWindow.cpp
+	GUI/Windows/DebugOverlay.cpp
+	GUI/DXUT/GuiBase.cpp
+	GUI/Windows/HelpDialog.cpp
+	GUI/Labels/Label.cpp
+	GUI/Windows/NetStats.cpp
+	World/Objects/ObjectMaterialText.cpp
+	World/Objects/ObjectScript.cpp
+	GUI/Labels/PlayerTags.cpp
+	GUI/Windows/ScoreBoard.cpp
+	GUI/Screenshot.cpp
+	GUI/Windows/SpawnScreen.cpp
+	GUI/TextDraw/TextDraw.cpp
+	GUI/TextDraw/ModelPreview.cpp
+	GUI/TextDraw/TextDrawSelection.cpp
+	GUI/ObjectEdit.cpp
 )
 
 if(WIN32)
-	target_sources(gta_sa PRIVATE app/gta_sa.rc app/devicedialog.cpp platform/win32.cpp)
+	target_sources(gta_sa PRIVATE App/gta_sa.rc App/DeviceDialog.cpp Core/Platform/windows.cpp)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-	target_sources(gta_sa PRIVATE platform/posix.cpp platform/linux.cpp)
+	target_sources(gta_sa PRIVATE Core/Platform/posix.cpp Core/Platform/linux.cpp)
 elseif(APPLE)
-	target_sources(gta_sa PRIVATE platform/posix.cpp platform/macos.cpp)
-	# apple's headers have names of the game's
-	set_source_files_properties(platform/macos.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+	target_sources(gta_sa PRIVATE Core/Platform/posix.cpp Core/Platform/macos.cpp)
 else()
 	message(FATAL_ERROR "no platform layer for ${CMAKE_SYSTEM_NAME}")
+endif()
+# the system's headers have names of the game's
+set_source_files_properties(Core/Platform/windows.cpp Core/Platform/posix.cpp Core/Platform/linux.cpp Core/Platform/macos.cpp
+	PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+# Core/Maths/SIMD.h's functions inlined in a debug build too
+if(MSVC)
+	set_source_files_properties(Core/Maths/Matrix.cpp Core/Maths/Vector.cpp Collision/Collision.cpp Renderer/Pipes/CustomBuildingDNPipeline.cpp
+		PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:/Ob1>")
 endif()
 
 # the commit, branch and day of the build for the console's start, looked at on each build
@@ -424,15 +429,7 @@ target_include_directories(gta_sa PRIVATE
 	${THIRDPARTY_DIR}
 	${THIRDPARTY_DIR}/dr_libs)
 target_compile_definitions(gta_sa PRIVATE $<$<CONFIG:Debug>:_DEBUG> $<$<NOT:$<CONFIG:Debug>>:NDEBUG>)
-target_link_libraries(gta_sa PRIVATE librw librwgta RakNet SDL3::SDL3 CURL::libcurl Freetype::Freetype Vorbis::vorbisfile OpenAL::OpenAL Tracy::TracyClient imgui)
-
-# dlls librw loads at runtime (amd fsr's), next to the exe
-get_target_property(librw_runtime_files librw LIBRW_RUNTIME_FILES)
-if(librw_runtime_files)
-	add_custom_command(TARGET gta_sa POST_BUILD
-		COMMAND ${CMAKE_COMMAND} -E copy_if_different ${librw_runtime_files} $<TARGET_FILE_DIR:gta_sa>
-		VERBATIM)
-endif()
+target_link_libraries(gta_sa PRIVATE librw librwgta RakNet SDL3::SDL3 CURL::libcurl Freetype::Freetype Vorbis::vorbisfile OpenAL::OpenAL Tracy::TracyClient imgui zstd)
 
 if(WIN32)
 	target_compile_definitions(gta_sa PRIVATE WIN32 _WINDOWS _WINSOCKAPI_ CURL_STATICLIB)

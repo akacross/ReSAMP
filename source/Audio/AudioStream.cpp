@@ -2,16 +2,17 @@
 // source plays the pcm, in bass' place
 #include "AudioStream.h"
 
+#include "../App/App.h"
+#include "../App/Skeleton.h"
+#include "../Core/Threading/Thread.h"
 #include "../FrontEnd/Frontend.h"
-#include "../GUI/clientconfig.h"
-#include "../GUI/gui.h"
+#include "../GUI/ClientConfig.h"
+#include "../GUI/Gui.h"
 #include "../Peds/PlayerPed.h"
 #include "../Peds/PlayerSlots.h"
-#include "../app/app.h"
-#include "../app/skeleton.h"
-#include "AEAudioMixer.h"
 #include "AudioEngine.h"
-#include "RadioStations.h"
+#include "Hardware/AEAudioMixer.h"
+#include "Radio/RadioStations.h"
 
 #ifdef PLATFORM_WINDOWS
 // curl.h skips winsock2 under the project's _WINSOCKAPI_ (which keeps windows.h off winsock.h)
@@ -1096,7 +1097,7 @@ void AudioStreamPlay(const char* szURL, const CVector& vecPos, float fRadius, bo
     s_bActive = true;
     try
     {
-        std::thread(Worker, std::string(s_szURL)).detach();
+        CThread::Start("Audio url", THREADPRIORITY_NORMAL, Worker, std::string(s_szURL)).detach();
     }
     catch (...)
     {
@@ -1179,7 +1180,7 @@ CNetAudioSource* NetAudioSourceOpen(const char* szURL)
     CNetAudioSource* pSource = new CNetAudioSource;
     try
     {
-        std::thread(NetWorker, pSource, std::string(szURL)).detach();
+        CThread::Start("Audio url 3d", THREADPRIORITY_NORMAL, NetWorker, pSource, std::string(szURL)).detach();
     }
     catch (...)
     {

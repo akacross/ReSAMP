@@ -1,17 +1,23 @@
 #include "PedModelInfo.h"
 
 #include "../Animation/AnimManagerData.h"
+#include "../Collision/ColLine.h"
+#include "../Collision/Collision.h"
 #include "../Collision/SurfaceTable.h"
-#include "../Core/Game.h"
-#include "../Core/General.h"
-#include "../Renderer/HierarchyIds.h"
-#include "../RwStuff/NodeNamePlugin.h"
-#include "../RwStuff/VisibilityPlugins.h"
-#include "../RwStuff/handy.h"
+#include "../Renderer/RwStuff/Handy.h"
+#include "../Renderer/RwStuff/NodeNamePlugin.h"
+#include "../Renderer/World/VisibilityPlugins.h"
+#include "../World/Game.h"
+#include "HierarchyIds.h"
 
 #include <string.h>
 
 // a custom skin can miss a bone, the root stands in for it
+// a cube's corner is this many half sizes from its centre
+#define BOX_CORNER_RATIO 1.7321f
+// for the rounding, and a clump whose frame is scaled
+#define SPINE_REACH_SLACK 0.5f
+
 static rw::Matrix* GetBoneMatrix(rw::HAnimHierarchy* pHierarchy, int32 boneId)
 {
     int32 index = pHierarchy->getIndex(boneId);
@@ -58,7 +64,7 @@ void CPedModelInfo::DeleteRwObject()
 
 rw::Frame* FindPedFrameFromNameCB(rw::Frame* pFrame, void* pData)
 {
-    if (CGeneral::faststricmp(((RwObjectNameAssoc*)pData)->pName + 1, GetFrameNodeName(pFrame) + 1) == 0)
+    if (StrICmp(((RwObjectNameAssoc*)pData)->pName + 1, GetFrameNodeName(pFrame) + 1) == 0)
     {
         ((RwObjectNameAssoc*)pData)->pObject = (rw::Object*)pFrame;
         return NULL;
@@ -166,6 +172,49 @@ CColModel* CPedModelInfo::AnimatePedColModelSkinned(rw::Clump* pClump)
     return m_pHitColModel;
 }
 
+// optimisation: the box hangs on the spine alone, so it's tested before the other bones place the spheres. A shot into a
+// crowd placed those of every ped in the sectors it crossed
+CColModel* CPedModelInfo::AnimatePedColModelSkinned(rw::Clump* pClump, const CMatrix& mat, const CColLine& line, float fGrowth)
+{
+    if (m_pHitColModel)
+    {
+        const rw::Matrix& frameMatrix = pClump->getFrame()->matrix;
+        rw::Matrix* pSpineMatrix = GetBoneMatrix(GetAnimHierarchyFromSkinClump(pClump), BONETAG_SPINE1);
+
+        // most are far off the line, and need no matrices: the box is within its corner's distance of the spine, and
+        // the spine as far from the ped as in the clump's frame
+        CVector toPed = mat.GetTranslate() - line.m_vecStart;
+        CVector delta = line.m_vecEnd - line.m_vecStart;
+        float fLengthSqr = delta.MagnitudeSqr();
+        float fRatio = fLengthSqr > 0.0f ? MIN(MAX(DotProduct(toPed, delta) / fLengthSqr, 0.0f), 1.0f) : 0.0f;
+        CVector spine(pSpineMatrix->pos.x - frameMatrix.pos.x, pSpineMatrix->pos.y - frameMatrix.pos.y, pSpineMatrix->pos.z - frameMatrix.pos.z);
+        float fReach = spine.Magnitude() + (PED_ANIM_HIT_COL_HALF_SIZE + fGrowth) * BOX_CORNER_RATIO + SPINE_REACH_SLACK;
+        if ((toPed - delta * fRatio).MagnitudeSqr() > fReach * fReach)
+            return NULL;
+
+        rw::Matrix* pInvertMatrix = CGame::m_pWorkingMatrix1;
+        rw::Matrix* pResultantMatrix = CGame::m_pWorkingMatrix2;
+        CVector posn(0.0f, 0.0f, 0.0f);
+
+        rw::Matrix::invert(pInvertMatrix, &frameMatrix);
+        *pResultantMatrix = *pInvertMatrix;
+        pResultantMatrix->transform(pSpineMatrix, rw::COMBINEPRECONCAT);
+        rw::V3d::transformPoints(&posn, &posn, 1, pResultantMatrix);
+
+        CVector halfSize(PED_ANIM_HIT_COL_HALF_SIZE, PED_ANIM_HIT_COL_HALF_SIZE, PED_ANIM_HIT_COL_HALF_SIZE);
+        CVector growth(fGrowth, fGrowth, fGrowth);
+        CBox box;
+        box.m_vecMin = posn - halfSize - growth;
+        box.m_vecMax = posn + halfSize + growth;
+
+        CMatrix matTransform;
+        Invert(mat, matTransform);
+        if (!CCollision::TestLineBox(CColLine(matTransform * line.m_vecStart, matTransform * line.m_vecEnd), box))
+            return NULL;
+    }
+    return AnimatePedColModelSkinned(pClump);
+}
+
 CColModel* CPedModelInfo::AnimatePedColModelSkinnedWorld(rw::Clump* pClump)
 {
     if (m_pHitColModel == NULL)
@@ -247,7 +296,7 @@ CPedStats* CPedStats::GetPedStatInfo(char* pString)
 {
     for (uint16 i = 0; i < PEDSTAT_NUM; i++)
     {
-        if (CGeneral::faststrcmp(ms_apPedStats[i].m_sPedStatName, pString) == 0)
+        if (strcmp(ms_apPedStats[i].m_sPedStatName, pString) == 0)
             return &ms_apPedStats[i];
     }
 
@@ -258,7 +307,7 @@ ePedStats CPedStats::GetPedStatType(char* pString)
 {
     for (uint16 i = 0; i < PEDSTAT_NUM; i++)
     {
-        if (CGeneral::faststrcmp(ms_apPedStats[i].m_sPedStatName, pString) == 0)
+        if (strcmp(ms_apPedStats[i].m_sPedStatName, pString) == 0)
             return (ePedStats)i;
     }
 

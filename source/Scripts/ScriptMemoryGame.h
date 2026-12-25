@@ -3,7 +3,7 @@
 // gta_sa.exe 1.0's well known addresses for the scripts: its variables lead to this game's, and the few instructions
 // scripts patch are bytes that switch off what they patched out. What isn't in the tables stays unmapped (ScriptMemory.h)
 
-#include "../Core/dma.h"
+#include "../Core/_types.h"
 
 enum eGamePatch
 {
