@@ -82,7 +82,8 @@ public:
 
     void* GetGangZonePool() override
     {
-        return pNetGame ? pNetGame->GetGangZonePool() : NULL;
+        CGangZonePool* pPool = pNetGame ? pNetGame->GetGangZonePool() : NULL;
+        return pPool ? pPool->GetList() : NULL;
     }
 
     int32_t GetAmmoInClip(int32_t ped, int32_t slot) override
