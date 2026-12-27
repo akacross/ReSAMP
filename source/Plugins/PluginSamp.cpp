@@ -697,7 +697,13 @@ public:
 
     void Say(const char* text) override
     {
-        if (CLocalPlayer* pLocal = GetLocal())
+        CLocalPlayer* pLocal = GetLocal();
+        if (!pLocal)
+            return;
+        // as sampfuncs' say: a /command goes to the server as one, the chat would show it to everybody
+        if (text && text[0] == '/')
+            pLocal->SendCommand(PluginApiToUtf8(text).c_str());
+        else
             pLocal->Say(PluginApiToUtf8(text).c_str());
     }
 
