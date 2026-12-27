@@ -6,6 +6,7 @@
 #include "../../Core/Timer.h"
 #include "../../GUI/Menu/ExtraSettings.h"
 #include "../../ModelInfo/ModelInfo.h"
+#include "../../Network/NetGame.h"
 #include "../../World/Camera/Camera.h"
 #include "../../World/Entity/Entity.h"
 #include "../../World/Entity/Physical.h"
@@ -486,6 +487,10 @@ bool COccluder::ProcessOneOccluder(CActiveOccluder* pActive)
 
 bool COccluder::NearCamera()
 {
+    // sa-mp: they describe the stock map. What a server maps behind one was hidden by a building that may not be there
+    // anymore, so none of the exterior's gets near on a server. The interiors' are processed apart
+    if (pNetGame)
+        return false;
     return (TheCamera.GetPosition() - CVector(GetCenterX(), GetCenterY(), GetCenterZ())).Magnitude() - MAX(GetLength(), GetWidth()) * 0.5f < OCCLUDER_NEAR_CAMERA_DIST;
 }
 

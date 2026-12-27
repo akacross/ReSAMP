@@ -29,7 +29,7 @@ public:
     static void RenderEntity(void* pObj, float dist);
     static void RenderAtomic(void* pObj, float dist);
     static void RenderBlurredAtomic(void* pObj, float dist);
-    static void RenderAlphaAtomics();
+    static void RenderAlphaAtomics(bool bGlassWritesDepth);
     static void RenderBoatAlphaAtomics();
     // a boat drawn on its own (a model preview), whose atomics can't wait in the boat list for the fading entities
     static void RenderClumpBoatAlphaAtomics(rw::Clump* pClump);

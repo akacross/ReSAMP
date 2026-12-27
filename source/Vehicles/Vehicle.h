@@ -350,6 +350,11 @@ public:
 protected:
     rw::Texture* m_pRemapTexture; // 0x594
 
+    // ProcessSirenAndHorn's: when the horn went down, the frame it last looked at and whether it was down then
+    uint32 m_nHornDownTime;
+    uint32 m_nHornFrame;
+    bool m_bHornWasDown;
+
 public:
     // the paint job it's drawn with, NULL for none
     rw::Texture* GetRemapTexture() const

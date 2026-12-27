@@ -305,6 +305,9 @@ CVehicle::CVehicle(uint8 CreatedBy) : CPhysical()
     GetOutOfCarTimer = 0;
     OverrideLights = NO_CAR_LIGHT_OVERRIDE;
     m_cHorn = 0;
+    m_nHornDownTime = 0;
+    m_nHornFrame = 0;
+    m_bHornWasDown = false;
 
     m_GunsCycleIndex = 0;
     m_OrdnanceCycleIndex = 0;
@@ -3483,6 +3486,10 @@ void CVehicle::AddRtEngineFireLight()
 
 void CVehicle::AddWaterSplashParticles()
 {
+    // per 30 Hz tick, as the exhaust's: each frame they covered the car at high fps and used up the particles
+    if (!CTimer::GetTicks30())
+        return;
+
     CVector vec = TheCamera.GetPosition() - GetPosition();
     if (vec.MagnitudeSqr() > 100.0)
         return;
@@ -3700,6 +3707,10 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
             doRubberParticles = false;
     }
 
+    // the smoke per 30 Hz tick: a puff a wheel each frame made it many times thicker at high fps
+    if (!CTimer::GetTicks30())
+        doRubberParticles = false;
+
     if (fSusRatio >= VEHICLE_BILLS_EXTENSION_LIMIT)
         return 0;
 
@@ -3802,7 +3813,8 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                     fxMults.m_life *= 0.3f;
                     particlesPerMeter = 3.0f;
                 }
-                CVector moveVec = m_vecMoveSpeed * CTimer::GetTimeStep();
+                // the way since the last tick
+                CVector moveVec = m_vecMoveSpeed * (TIMER_STEP_AT_30FPS * CTimer::GetTicks30());
                 float vehSpeed = moveVec.Magnitude();
                 int32 numParticles = MAX(1, (int32)(particlesPerMeter * vehSpeed));
                 for (int32 i = 0; i < numParticles; i++)
@@ -3846,7 +3858,8 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
                     fxMults.m_life *= 0.3f;
                     particlesPerMeter = 3.0f;
                 }
-                CVector moveVec = m_vecMoveSpeed * CTimer::GetTimeStep();
+                // the way since the last tick
+                CVector moveVec = m_vecMoveSpeed * (TIMER_STEP_AT_30FPS * CTimer::GetTicks30());
                 float vehSpeed = moveVec.Magnitude();
                 int32 numParticles = MAX(1, (int32)(particlesPerMeter * vehSpeed));
                 for (int32 i = 0; i < numParticles; i++)
@@ -5664,32 +5677,29 @@ void CVehicle::ProcessSirenAndHorn(bool bHornAvailable)
         // hold of 3 frames sounds the horn), too short to tap in at high fps: the same in time, as at 30 fps
         static const uint32 SIREN_TAP_MAX_TIME = 117; // 3.5 frames at 30 fps
         static const uint32 SIREN_HORN_MIN_TIME = 50; // 1.5 frames at 30 fps
-        static uint32 nHornDownTime = 0;
-        static uint32 nLastFrame = 0;
-        static bool bHornWasDown = false;
-        if (nLastFrame + 1 != CTimer::m_FrameCounter)
-            bHornWasDown = false;
-        nLastFrame = CTimer::m_FrameCounter;
+        // each vehicle's own: another player's siren car nearby comes through here too, with its driver's pad
+        if (m_nHornFrame + 1 != CTimer::m_FrameCounter)
+            m_bHornWasDown = false;
+        m_nHornFrame = CTimer::m_FrameCounter;
 
         bool bHornDown = Pads[0].GetHorn();
-        uint32 nHornHeldTime = CTimer::GetTimeInMilliseconds() - nHornDownTime;
-        if (bHornDown && !bHornWasDown)
+        uint32 nHornHeldTime = CTimer::GetTimeInMilliseconds() - m_nHornDownTime;
+        if (bHornDown && !m_bHornWasDown)
         {
-            nHornDownTime = CTimer::GetTimeInMilliseconds();
+            m_nHornDownTime = CTimer::GetTimeInMilliseconds();
             nHornHeldTime = 0;
         }
-        bool bReleased = !bHornDown && bHornWasDown;
-        bHornWasDown = bHornDown;
+        bool bReleased = !bHornDown && m_bHornWasDown;
+        m_bHornWasDown = bHornDown;
 
         if (bReleased)
         {
             if (nHornHeldTime < SIREN_TAP_MAX_TIME)
             {
                 m_cHorn = 0;
-                if (m_nVehicleFlags.bSirenOrAlarm)
-                    m_nVehicleFlags.bSirenOrAlarm = false;
-                else
-                    m_nVehicleFlags.bSirenOrAlarm = true;
+                // another player's comes with their sync
+                if (!pNetGame || pDriver == FindPlayerPed())
+                    m_nVehicleFlags.bSirenOrAlarm = !m_nVehicleFlags.bSirenOrAlarm;
                 return;
             }
         }
@@ -5804,6 +5814,9 @@ void CVehicle::DoHeadLightBeam(int32 lightId, CMatrix& matVehicle, bool isRight)
 
     float dotProd = DotProduct(lightToCam, matVehicle.GetForward());
 
+    // put back at the end: the original left backface culling on, and the car's glass drawn after it lost its far side
+    const uint32 cullMode = rw::GetRenderState(rw::CULLMODE);
+
     rw::SetRenderState(rw::ZWRITEENABLE, FALSE);
     rw::SetRenderState(rw::ZTESTENABLE, TRUE);
 
@@ -5880,7 +5893,7 @@ void CVehicle::DoHeadLightBeam(int32 lightId, CMatrix& matVehicle, bool isRight)
     rw::SetRenderState(rw::SRCBLEND, rw::BLENDSRCALPHA);
     rw::SetRenderState(rw::DESTBLEND, rw::BLENDINVSRCALPHA);
     rw::SetRenderState(rw::VERTEXALPHA, FALSE);
-    rw::SetRenderState(rw::CULLMODE, rw::CULLBACK);
+    rw::SetRenderState(rw::CULLMODE, cullMode);
 }
 
 void CVehicle::DoHeadLightReflectionSingle(CMatrix& matVehicle, bool isRight)
