@@ -30,7 +30,12 @@ enum eExtraSetting
     EXTRA_SETTING_OCCLUSION_CULLING, // what's hidden behind the depth the gpu drew a frame or few ago isn't drawn: off, on
     EXTRA_SETTING_BATCH_DRAWS,       // the plain opaque meshes drawn as records and indirect draws: off, on
     EXTRA_SETTING_GPU_CULLING,       // the batched buildings and objects culled on the gpu, with the batched draws: off, on
-    EXTRA_SETTING_CHARSET,           // the servers' strings: CExtraSettings::GetCharsetName's, kept by name in the file
+    EXTRA_SETTING_HEAT_HAZE,         // the air's shimmer in the heat, over fire and under water: off, on
+    EXTRA_SETTING_SOFT_SHADOWS,      // the shadow textures under peds, poles and vehicles, the peds' real time ones too: off, on
+    // from here on in the file's misc section
+    EXTRA_SETTING_CHARSET,       // the servers' strings: CExtraSettings::GetCharsetName's, kept by name in the file
+    EXTRA_SETTING_SWITCH_RELOAD, // changing to a weapon fills its clip, as in the original: off, on
+    EXTRA_SETTING_FOCUS_MENU,    // the pause menu opens when the window gets the focus back, as in single player: off, on
     NUM_EXTRA_SETTINGS,
 };
 
@@ -50,6 +55,7 @@ enum eSkyMode
     SKY_VOLUMETRIC_LOW, // vulkan only
     SKY_VOLUMETRIC_HIGH,
     SKY_REAL_SKYBOX, // needs the mod's files
+    SKY_NO_CLOUDS,   // the default one without its clouds
 };
 
 // fine tuning sliders, 1 is the default look

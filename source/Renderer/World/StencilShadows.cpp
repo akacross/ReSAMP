@@ -68,6 +68,10 @@ CStencilShadowObject* pFreeStencilShadowObjects;
 
 rw::V3d vecStencilShadowLightDirection = {1.0f, 1.0f, -2.0f};
 
+// the room for a shadow mesh's points and its silhouette's edges, 0x6000 bytes each
+#define MAX_STENCIL_SHADOW_POINTS 2048
+#define MAX_STENCIL_SHADOW_EDGES 6144
+
 /* A shadow's silhouette edges, while it's built: pairs of indices into pointOut */
 struct CStencilShadowEdge
 {
@@ -176,6 +180,8 @@ static void AddStencilShadowEdge(CStencilShadowEdge* pEdges, uint16* pNumEdges, 
             return;
         }
     }
+    if (*pNumEdges >= MAX_STENCIL_SHADOW_EDGES)
+        return;
     pEdges[*pNumEdges].m_nVertex1 = a;
     pEdges[*pNumEdges].m_nVertex2 = b;
     (*pNumEdges)++;
@@ -233,6 +239,9 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject* pObject, const CVecto
     CVector* pPointsIn = pointIn;
     CVector* pPointsOut = pointOut;
     int32 numPoints = pColData->m_nNoOfShadTriangleVerts;
+    // a modded model's shadow mesh may have more, it has no shadow then
+    if (numPoints > MAX_STENCIL_SHADOW_POINTS)
+        return false;
 
     for (int32 i = 0; i < numPoints; i++)
         pColData->GetShadTrianglePoint(pPointsIn[i], i);
@@ -354,6 +363,9 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject* pObject, const CVecto
     CVector* pPointsIn = pointIn;
     CVector* pPointsOut = pointOut;
     int32 numPoints = pColData->m_nNoOfShadTriangleVerts;
+    // a modded model's shadow mesh may have more, it has no shadow then
+    if (numPoints > MAX_STENCIL_SHADOW_POINTS)
+        return false;
 
     for (int32 i = 0; i < numPoints; i++)
         pColData->GetShadTrianglePoint(pPointsIn[i], i);
@@ -945,9 +957,9 @@ bool CStencilShadows__Process(const CVector& vecCentre)
     else
         CStencilShadows__ListEntities(vecCentre, true);
 
-    pStencilShadowEdges = (CStencilShadowEdge*)CMemoryMgr::Malloc(0x6000, 0);
-    pointIn = (CVector*)CMemoryMgr::Malloc(0x6000, 0);
-    pointOut = (CVector*)CMemoryMgr::Malloc(0x6000, 0);
+    pStencilShadowEdges = (CStencilShadowEdge*)CMemoryMgr::Malloc(MAX_STENCIL_SHADOW_EDGES * sizeof(CStencilShadowEdge), 0);
+    pointIn = (CVector*)CMemoryMgr::Malloc(MAX_STENCIL_SHADOW_POINTS * sizeof(CVector), 0);
+    pointOut = (CVector*)CMemoryMgr::Malloc(MAX_STENCIL_SHADOW_POINTS * sizeof(CVector), 0);
 
     int32 numType1 = 0;
     CStencilShadowObject* pObject = pStencilShadowObjects;

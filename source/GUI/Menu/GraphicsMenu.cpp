@@ -63,9 +63,10 @@ static const sGraphicsSetting aWeather[] = {
      "Sky",
      "What the sky and its clouds look like.",
      GRAPHICS_MENU_NO_DEVICE,
-     {"Default", "Volumetric Low", "Volumetric High", "Real Skybox"},
+     {"Default", "Volumetric Low", "Volumetric High", "Real Skybox", "No Clouds"},
      {"The game's flat clouds.", "Volumetric clouds that drift with the wind, lighter on the GPU.", "Volumetric clouds, lit through more, with softer edges.",
-      "Junior_Djjr's RealSkybox: a photo sky for each weather, with stars at night."}},
+      "Junior_Djjr's RealSkybox: a photo sky for each weather, with stars at night.", "The game's sky without its clouds."}},
+    {EXTRA_SETTING_HEAT_HAZE, "Heat Haze", "The air shimmers in the heat, over fire and under water.", GRAPHICS_MENU_NO_DEVICE},
     {EXTRA_SETTING_RAIN_EFFECTS, "Rain Effects", "Splashes, rings in the puddles and rain glinting in the lamps and headlights.", GRAPHICS_MENU_NO_DEVICE},
 };
 
@@ -74,6 +75,7 @@ static const sGraphicsSetting aDetail[] = {
     {EXTRA_SETTING_TESSELLATION, "Tessellation", "Rounder cars, wheels and people up close.", GRAPHICS_MENU_NO_DEVICE},
     {EXTRA_SETTING_TEXTURE_VARIATION, "Texture Variation", "Ground, grass and rock textures without visible repeats.", "Not available: needs models\\texdb.txt."},
     {EXTRA_SETTING_VEGETATION_WIND, "Vegetation Wind", "Trees and plants sway in the wind.", GRAPHICS_MENU_NO_DEVICE},
+    {EXTRA_SETTING_SOFT_SHADOWS, "Soft Shadows", "The soft shadows under people, lamp posts and cars. Ray Tracing has its own instead.", GRAPHICS_MENU_NO_DEVICE},
 };
 
 static const sGraphicsSetting aCamera[] = {
@@ -116,6 +118,9 @@ static const sGraphicsSetting aMisc[] = {
      {},
      {},
      CExtraSettings::GetCharsetName},
+    {EXTRA_SETTING_SWITCH_RELOAD, "Reload by Switching", "Changing to a weapon fills its clip. Off, it has what was left in it and a reload isn't skipped.",
+     GRAPHICS_MENU_NO_DEVICE},
+    {EXTRA_SETTING_FOCUS_MENU, "Menu on Return", "The pause menu opens when you come back to the game's window.", GRAPHICS_MENU_NO_DEVICE},
 };
 
 static const struct
@@ -282,7 +287,8 @@ struct sGraphicsMultiplier
 
 static bool IsSkyMoving()
 {
-    return CExtraSettings::Get(EXTRA_SETTING_CLOUDS) != SKY_DEFAULT;
+    int32 sky = CExtraSettings::Get(EXTRA_SETTING_CLOUDS);
+    return sky != SKY_DEFAULT && sky != SKY_NO_CLOUDS;
 }
 
 static bool IsVolumetricSky()

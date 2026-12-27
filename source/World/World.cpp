@@ -220,12 +220,23 @@ void CWorld::Remove(CEntity* pEntity)
         ((CPhysical*)pEntity)->RemoveFromMovingList();
 }
 
+// a line to or from a place this far off (a bad coordinate's) would walk through millions of sectors with nothing in
+// them. false for a nan too
+static bool IsLineNearMap(const CVector& vecStart, const CVector& vecEnd)
+{
+    const float fLimit = 100000.0f;
+    return CMaths::Abs(vecStart.x) < fLimit && CMaths::Abs(vecStart.y) < fLimit && CMaths::Abs(vecEnd.x) < fLimit && CMaths::Abs(vecEnd.y) < fLimit;
+}
+
 // walks the sectors under the line until one blocks it. a line within a row or a column of sectors is a plain loop;
 // otherwise DiCo, the line's slope, gives the Y at which it leaves each column, and that column's run of Y tiles is
 // tested. ProcessLineOfSight walks the same way
 bool CWorld::GetIsLineOfSightClear(const CVector& vecStart, const CVector& vecEnd, bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds, bool bCheckObjects,
                                    bool bCheckDummies, bool bSeeThroughStuff, bool bIgnoreSomeObjectsForCamera)
 {
+    if (!IsLineNearMap(vecStart, vecEnd))
+        return true;
+
     AdvanceCurrentScanCode();
 
     int32 nStartX = SECTOR_FROM_COORD(vecStart.x);
@@ -452,9 +463,11 @@ bool CWorld::ProcessLineOfSight(const CVector& vecStart, const CVector& vecEnd, 
                                 bool bCheckPeds, bool bCheckObjects, bool bCheckDummies, bool bSeeThroughStuff, bool bIgnoreSomeObjectsForCamera, bool bShootThroughStuff)
 {
     ZoneScopedN("CWorld::ProcessLineOfSight");
-    AdvanceCurrentScanCode();
-
     refEntityPtr = NULL;
+    if (!IsLineNearMap(vecStart, vecEnd))
+        return false;
+
+    AdvanceCurrentScanCode();
 
     int32 nStartX = SECTOR_FROM_COORD(vecStart.x);
     int32 nStartY = SECTOR_FROM_COORD(vecStart.y);

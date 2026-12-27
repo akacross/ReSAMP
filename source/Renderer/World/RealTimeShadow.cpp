@@ -2,9 +2,11 @@
 
 #include "../../Core/Maths/Maths.h"
 #include "../../Core/Timer.h"
+#include "../../GUI/Menu/ExtraSettings.h"
 #include "../../Peds/Ped.h"
 #include "../../Peds/PedIntelligence.h"
 #include "../../Peds/Player.h"
+#include "../../Peds/PlayerPed.h"
 #include "../../Peds/Tasks/TaskJumpFall.h"
 #include "../../Vehicles/Vehicle.h"
 #include "../../Weapons/Weapon.h"
@@ -1059,9 +1061,12 @@ void CRealTimeShadowManager::ReInit()
 
 void CRealTimeShadowManager::DoShadowThisFrame(CPhysical* pPhysical)
 {
-    bool isPlayer = false;
-    if (pPhysical->GetIsTypePed())
-        isPlayer = ((CPed*)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
+    if (CExtraSettings::Get(EXTRA_SETTING_SOFT_SHADOWS) == 0)
+        return;
+
+    // sa-mp's other players are of the player's ped type too: each took the one slot kept for the player from the
+    // last, and none of their shadows ever faded in
+    bool isPlayer = pPhysical == FindPlayerPed();
 
     if (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH || (g_fx.GetFxQuality() == FX_QUALITY_HIGH && isPlayer))
     {
@@ -1076,9 +1081,7 @@ CRealTimeShadow* CRealTimeShadowManager::GetRealTimeShadow(CPhysical* pPhysical)
 {
     CRealTimeShadow* pRealTimeShadow = NULL;
     bool shadowsAllowed = true;
-    bool isPlayer = false;
-    if (pPhysical->GetIsTypePed())
-        isPlayer = ((CPed*)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
+    bool isPlayer = pPhysical == FindPlayerPed();
 
     if (!isPlayer)
     {

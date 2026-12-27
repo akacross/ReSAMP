@@ -235,10 +235,8 @@ bool cBuoyancy::CalcBuoyancyForce(CPhysical* pPhysical, CVector* pCentreOfBuoyan
         pBuoyancyForce->y = 0.0f;
         pBuoyancyForce->z = VolumeUnderWater * BuoyancyConstant * CTimer::GetTimeStep();
 
-        float fDrag = pPhysical->m_vecMoveSpeed.z * pPhysical->m_fMass;
-        // a ped's against the force per 30 fps frame, else it loses its buoyancy early at a high frame rate and rises slowly
-        if (pPhysical->GetIsTypePed())
-            fDrag *= CTimer::GetTimeStepRatio30();
+        // against the force per 30 fps frame, else what floats loses its buoyancy early at a high frame rate and rises slowly
+        float fDrag = pPhysical->m_vecMoveSpeed.z * pPhysical->m_fMass * CTimer::GetTimeStepRatio30();
         if (fDrag > pBuoyancyForce->z * 4.0f)
         {
             pBuoyancyForce->z = CMaths::Max(0.0f, pBuoyancyForce->z - fDrag);
@@ -510,7 +508,9 @@ void cBuoyancy::AddSplashParticles(CPhysical* pPhysical, CVector pos1, CVector p
             fxMults.m_life *= 0.5f;
         }
 
-        int32 numParticles = MAX(1, (int32)(vecLength * 2.0f));
+        // the splashes and the wake per 30 Hz tick, as many at any frame rate as at 30 fps
+        const bool bTick = CTimer::GetTicks30() != 0;
+        int32 numParticles = bTick ? MAX(1, (int32)(vecLength * 2.0f)) : 0;
 
         CVector vel;
         const float constA = 120.0f;
@@ -561,7 +561,8 @@ void cBuoyancy::AddSplashParticles(CPhysical* pPhysical, CVector pos1, CVector p
                     pos.z += 0.5f;
                 }
 
-                g_fx.m_fxSysWake->AddParticle(&pos, &velWake, 0.0f, &fxMultsWake, angle, FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT, false);
+                if (bTick)
+                    g_fx.m_fxSysWake->AddParticle(&pos, &velWake, 0.0f, &fxMultsWake, angle, FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT, false);
 
                 pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SWIM_WAKE, 0.0f, 1.0f, NULL, 0, 0, 0);
             }

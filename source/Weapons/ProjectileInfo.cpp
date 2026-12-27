@@ -465,9 +465,10 @@ void CProjectileInfo::Update()
                 if (pProjInfo->m_eProjectileType == WEAPONTYPE_ROCKET || pProjInfo->m_eProjectileType == WEAPONTYPE_ROCKET_HS)
                 {
                     FxPrtMult_c fxMults(0.3f, 0.3f, 0.3f, 0.3f, 0.5f, 1.0f, 0.08f);
-                    CVector moveVec = pProj->m_vecMoveSpeed * CTimer::GetTimeStep();
+                    // the smoke per 30 Hz tick, along the way since the last one
+                    CVector moveVec = pProj->m_vecMoveSpeed * (TIMER_STEP_AT_30FPS * CTimer::GetTicks30());
                     float rocketSpeed = moveVec.Magnitude();
-                    int32 numParticles = MAX(1, (int32)rocketSpeed);
+                    int32 numParticles = CTimer::GetTicks30() ? MAX(1, (int32)rocketSpeed) : 0;
 
                     for (int32 i = 0; i < numParticles; i++)
                     {

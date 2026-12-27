@@ -706,6 +706,14 @@ bool CPhysical::ApplySpringCollisionAlt(float fSpringStrength, CVector& vecDirec
     return true;
 }
 
+// the speeds an entity started its frame with: what's been added to them since is the frame's own
+static struct
+{
+    const CPhysical* pPhysical;
+    uint32 nFrame;
+    CVector vecMoveSpeed, vecTurnSpeed;
+} s_FrameStart;
+
 bool CPhysical::ApplySpringDampening(float fDampeningScalar, float fSpringForce, CVector& vecDirection, CVector& vecOffset, CVector& vecSpeed)
 {
     float fSpeedAlongDirection = DotProduct(vecSpeed, vecDirection);
@@ -713,6 +721,7 @@ bool CPhysical::ApplySpringDampening(float fDampeningScalar, float fSpringForce,
 
     float timeStep = MIN(CTimer::GetTimeStep(), PHYSICAL_SPRING_MAX_TIMESTEP);
     float fImpulseMagnitude = fDampeningScalar * timeStep;
+    float fAddedSpeed = 0.0f;
 
     if (m_nPhysicalFlags.bExtraHeavy)
         fImpulseMagnitude *= 2.0f;
@@ -730,9 +739,19 @@ bool CPhysical::ApplySpringDampening(float fDampeningScalar, float fSpringForce,
             fShare30 *= 2.0f;
         fShare30 = CMaths::Clamp(fShare30, -DAMPING_LIMIT_IN_FRAME, DAMPING_LIMIT_IN_FRAME);
         fImpulseMagnitude = 1.0f - CMaths::Pow(1.0f - fShare30, timeStep / TIMER_STEP_AT_30FPS);
+
+        // a 30 fps frame's share is taken off the frame's own springs and gravity too, so in a corner or under the
+        // brakes the springs have to push that much harder and the body leans further. a shorter frame's smaller share
+        // left a car stiffer: what this frame has added loses the whole 30 fps share
+        if (s_FrameStart.pPhysical == this && s_FrameStart.nFrame == CTimer::m_FrameCounter)
+        {
+            CVector vecAdded =
+                m_vecMoveSpeed - s_FrameStart.vecMoveSpeed + CrossProduct(m_vecTurnSpeed - s_FrameStart.vecTurnSpeed, vecOffset - Multiply3x3(GetMatrix(), m_vecCOM));
+            fAddedSpeed = DotProduct(vecAdded, vecDirection) * (fShare30 - fImpulseMagnitude);
+        }
     }
 
-    fImpulseMagnitude = -fSpeedAlongDirection * fImpulseMagnitude;
+    fImpulseMagnitude = -fSpeedAlongDirection * fImpulseMagnitude - fAddedSpeed;
 
     if (fImpulseMagnitude > 0.0f && trueSpeed + fImpulseMagnitude > 0.0f)
     {
@@ -2105,6 +2124,8 @@ void CPhysical::ApplyFriction()
 
 void CPhysical::ProcessControl()
 {
+    s_FrameStart = {this, CTimer::m_FrameCounter, m_vecMoveSpeed, m_vecTurnSpeed};
+
     if (!GetIsTypePed())
         m_nPhysicalFlags.bIsInWater = false;
     SetHasContacted(false);

@@ -138,6 +138,13 @@ static void ScrSetPlayerName(RPCParameters* rpcParams)
         pPlayerPool->SetLocalPlayerName(szNameUtf8);
 }
 
+// the world goes on for a while around the map, but far off (an unset coordinate's 2147483647) there's nothing to stand
+// on and the coordinates are too coarse to move by
+static bool IsPlaceable(const CVector& vecPos)
+{
+    return IsFinite(vecPos) && fabsf(vecPos.x) <= 20000.0f && fabsf(vecPos.y) <= 20000.0f && fabsf(vecPos.z) <= 1000000.0f;
+}
+
 static void ScrSetPlayerPosition(RPCParameters* rpcParams)
 {
     SCRIPT_BS;
@@ -145,7 +152,7 @@ static void ScrSetPlayerPosition(RPCParameters* rpcParams)
     bsData.Read(vecPos.x);
     bsData.Read(vecPos.y);
     bsData.Read(vecPos.z);
-    if (!IsFinite(vecPos))
+    if (!IsPlaceable(vecPos))
         return;
     CPlayerPed* pPed = GetLocalPed();
     if (!pPed)
@@ -161,7 +168,7 @@ static void ScrSetPlayerPositionFindZ(RPCParameters* rpcParams)
     bsData.Read(vecPos.x);
     bsData.Read(vecPos.y);
     bsData.Read(vecPos.z);
-    if (!IsFinite(vecPos))
+    if (!IsPlaceable(vecPos))
         return;
     // 02ce GET_GROUND_Z_FOR_3D_COORD: the ground below the given point
     vecPos.z = CWorld::FindGroundZFor3DCoord(vecPos.x, vecPos.y, vecPos.z, nullptr, nullptr) + 1.5f;
@@ -1180,7 +1187,7 @@ static void ScrSetVehiclePosition(RPCParameters* rpcParams)
     bsData.Read(vecPos.x);
     bsData.Read(vecPos.y);
     bsData.Read(vecPos.z);
-    if (!IsFinite(vecPos))
+    if (!IsPlaceable(vecPos))
         return;
     if (CVehicle* pVehicle = pNetGame->GetVehiclePool()->GetAt(wVehicleID))
     {

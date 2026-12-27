@@ -241,6 +241,11 @@ CEntity* CFileLoader::LoadObjectInstance(CFileObjectInstance* pObject, const cha
     if (pModel->IsDynamic())
     {
         pEntity = new CDummyObject;
+        if (pEntity == NULL)
+        {
+            CFileMgr::LogError("map object isn't added: no room for another dummy, model %d", pObject->instanceIndex);
+            return NULL;
+        }
         pEntity->SetModelIndexNoCreate(pObject->instanceIndex);
         if (CGlass::IsObjectGlass(pEntity) && !CGlass::GlassObjectKeepsOwnModel(pEntity))
             pEntity->m_nFlags.bIsVisible = false;
@@ -252,6 +257,11 @@ CEntity* CFileLoader::LoadObjectInstance(CFileObjectInstance* pObject, const cha
         else
             pEntity = new CBuilding;
 
+        if (pEntity == NULL)
+        {
+            CFileMgr::LogError("map object isn't added: no room for another building, model %d", pObject->instanceIndex);
+            return NULL;
+        }
         pEntity->SetModelIndexNoCreate(pObject->instanceIndex);
 
         if (pModel->GetDontCastShadowsOn())

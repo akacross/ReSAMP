@@ -103,6 +103,12 @@ void CClouds::Update()
     IndividualRotation += 60.0f * (CTimer::GetTimeStep() * CWeather::Wind * 0.5f + 0.3f);
 }
 
+// whether the game's own clouds are drawn: not under the cloud layer or the skybox, nor when they're off
+static bool HasGameClouds()
+{
+    return !IsCloudLayerEnabled() && !IsRealSkyboxEnabled() && CExtraSettings::Get(EXTRA_SETTING_CLOUDS) != SKY_NO_CLOUDS;
+}
+
 void CClouds::Render()
 {
     CRenderZone zone("CClouds::Render");
@@ -237,8 +243,8 @@ void CClouds::Render()
         }
     }
 
-    // the cloud layer or the skybox instead of the low clouds
-    const float Cloudness = IsCloudLayerEnabled() || IsRealSkyboxEnabled() ? 0.0f : 1.0f - MAX(CWeather::ExtraSunnyness, MAX(CWeather::Foggyness, CWeather::CloudCoverage));
+    // the cloud layer, the skybox or nothing instead of the low clouds
+    const float Cloudness = !HasGameClouds() ? 0.0f : 1.0f - MAX(CWeather::ExtraSunnyness, MAX(CWeather::Foggyness, CWeather::CloudCoverage));
     const uint8 CloudRed = CTimeCycle::GetLowCloudsRed() * Cloudness;
     const uint8 CloudGreen = CTimeCycle::GetLowCloudsGreen() * Cloudness;
     const uint8 CloudBlue = CTimeCycle::GetLowCloudsBlue() * Cloudness;
@@ -552,7 +558,7 @@ void CClouds::RenderSkyPolys()
 void CClouds::RenderBottomFromHeight()
 {
     CRenderZone zone("CClouds::RenderBottomFromHeight");
-    if (IsCloudLayerEnabled() || IsRealSkyboxEnabled())
+    if (!HasGameClouds())
         return;
     int32 i, Alpha2;
     float OurWindShift, HeightDiff, Distance, VecToY, VecToX, CloudSize;
@@ -1010,7 +1016,7 @@ float CClouds::VolumetricCloudsGetMaxDistance()
 void CClouds::VolumetricCloudsRender()
 {
     CRenderZone zone("CClouds::VolumetricCloudsRender");
-    if (IsCloudLayerEnabled() || IsRealSkyboxEnabled())
+    if (!HasGameClouds())
         return;
     if (CGame::currArea != AREA_MAIN_MAP || FindPlayerPed()->GetAreaCode() != AREA_MAIN_MAP)
         return;
@@ -1337,8 +1343,9 @@ void CClouds::MovingFog_Update()
 
         if (ms_mf.bUsed[i])
         {
-            ms_mf.pos[i].x += wind.x * ms_mf.fSpeedFactor[i];
-            ms_mf.pos[i].y += wind.y * ms_mf.fSpeedFactor[i];
+            // per second as at 30 fps
+            ms_mf.pos[i].x += wind.x * ms_mf.fSpeedFactor[i] * CTimer::GetTimeStepRatio30();
+            ms_mf.pos[i].y += wind.y * ms_mf.fSpeedFactor[i] * CTimer::GetTimeStepRatio30();
 
             if (fDistance > fDistanceMax)
             {

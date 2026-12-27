@@ -760,16 +760,26 @@ void CBike::ProcessControl()
     const float fMinGroundNormalZ = 0.35f;          // a contact normal's z above this is ground
     const float fSideStandSteerAngle = 0.34906587f; // 20 degrees
     const float fStillSpeed = 0.01f;
-    const float fStoppedSpeed = 0.005f;
+    // a frame's gravity is below a fixed limit at a high frame rate, a bike in the air would hang there (as the cars')
+    const float fStoppedSpeed = 0.005f * CTimer::GetTimeStepRatio30();
     const float fMaxTyreTemp = 1.0f;
     const float fWheelieLimit = 0.15f;
     const float fUpsideDownDot = -0.5f;
     const float fBurnoutGasPedal = 0.75f;
 
-    // no gas and slower than the stopped speed: the bike's speed is zeroed at the end of the frame
+    // no gas, and not pushed by the player
+    auto IsLeftToRoll = [&]() -> bool {
+        return (GetGasPedal() == 0.0f || GetStatus() == STATUS_WRECKED) && !(GetDamageImpulseMagnitude() > 0.0f && GetDamageEntity() == FindPlayerPed());
+    };
+    // left to roll and slower than the stopped speed: the bike's speed is zeroed at the end of the frame
     auto IsHeldStopped = [&]() -> bool {
-        return (GetGasPedal() == 0.0f || GetStatus() == STATUS_WRECKED) && CMaths::Abs(m_vecMoveSpeed.x) < fStoppedSpeed && CMaths::Abs(m_vecMoveSpeed.y) < fStoppedSpeed &&
-               CMaths::Abs(m_vecMoveSpeed.z) < fStoppedSpeed && !(GetDamageImpulseMagnitude() > 0.0f && GetDamageEntity() == FindPlayerPed());
+        return IsLeftToRoll() && CMaths::Abs(m_vecMoveSpeed.x) < fStoppedSpeed && CMaths::Abs(m_vecMoveSpeed.y) < fStoppedSpeed && CMaths::Abs(m_vecMoveSpeed.z) < fStoppedSpeed;
+    };
+    // rolling or pitching about its wheels a ridden bike moves too: with that move taken away each frame, nothing damps the
+    // upright spring and the bike rocks on. it's stopped once that's still
+    auto IsRocking = [&]() -> bool {
+        const float fStillTurnSpeed = 0.001f * CTimer::GetTimeStepRatio30();
+        return pDriver && (CMaths::Abs(m_vecTurnSpeed.x) >= fStillTurnSpeed || CMaths::Abs(m_vecTurnSpeed.y) >= fStillTurnSpeed);
     };
 
     m_VehicleAudioEntity.Service();
@@ -1288,8 +1298,8 @@ void CBike::ProcessControl()
             }
             else
             {
-                m_aWheelAngularVelocity[0] *= 0.95f;
-                m_aWheelPitchAngles[0] += m_aWheelAngularVelocity[0];
+                m_aWheelAngularVelocity[0] *= CMaths::Pow(0.95f, CTimer::GetTimeStepRatio30());
+                m_aWheelPitchAngles[0] += m_aWheelAngularVelocity[0] * CTimer::GetTimeStepRatio30();
             }
         }
 
@@ -1374,12 +1384,12 @@ void CBike::ProcessControl()
                 if (fDriveForce > 0.0f)
                 {
                     if (m_aWheelAngularVelocity[1] < 1.0f)
-                        m_aWheelAngularVelocity[1] -= 0.1f;
+                        m_aWheelAngularVelocity[1] -= 0.1f * CTimer::GetTimeStepRatio30();
                 }
                 else
                 {
                     if (m_aWheelAngularVelocity[1] > -1.0f)
-                        m_aWheelAngularVelocity[1] += 0.05f;
+                        m_aWheelAngularVelocity[1] += 0.05f * CTimer::GetTimeStepRatio30();
                 }
             }
 
@@ -1448,7 +1458,7 @@ void CBike::ProcessControl()
             }
             else
             {
-                m_aWheelAngularVelocity[0] *= 0.95f;
+                m_aWheelAngularVelocity[0] *= CMaths::Pow(0.95f, CTimer::GetTimeStepRatio30());
                 m_aWheelPitchAngles[0] += m_aWheelAngularVelocity[0] * CTimer::GetTimeStep();
             }
         }
@@ -1646,10 +1656,20 @@ void CBike::ProcessControl()
         m_vecMoveFriction = CVector(0.0f, 0.0f, 0.0f);
         m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
     }
-    else if (!bSkipPhysics && IsHeldStopped())
+    else if (!bSkipPhysics && IsHeldStopped() && !IsRocking())
     {
         m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
-        m_vecTurnSpeed.z = 0.0f;
+        if (pDriver)
+            m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
+        else
+            m_vecTurnSpeed.z = 0.0f;
+    }
+    else if (!bSkipPhysics && pDriver && nNoOfContactWheels > 0 && IsLeftToRoll())
+    {
+        // rocking, it's still held from rolling off down a slope
+        float fForwardSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
+        if (CMaths::Abs(fForwardSpeed) < fStoppedSpeed)
+            m_vecMoveSpeed -= fForwardSpeed * GetMatrix().GetForward();
     }
 
     if ((nBikePCFlags & 2) || m_nBikeFlags.bGettingPickedUp || m_nBikeFlags.bOnSideStand)

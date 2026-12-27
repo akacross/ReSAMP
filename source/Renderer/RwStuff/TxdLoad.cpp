@@ -62,6 +62,16 @@ rw::Texture* RwTextureGtaStreamRead(rw::Stream* stream)
     return pTexture;
 }
 
+// the size is the file's: a damaged txd's may be any, only the header's own is read
+static bool ReadTexDictionaryHeader(rw::Stream* pStream, rwStreamTexDictionary& header, uint32 size)
+{
+    if (size < sizeof(header) || pStream->read8(&header, sizeof(header)) != sizeof(header))
+        return false;
+    if (size > sizeof(header))
+        pStream->seek(size - sizeof(header));
+    return true;
+}
+
 rw::TexDictionary* RwTexDictionaryGtaStreamRead(rw::Stream* pStream)
 {
     uint32 size, version;
@@ -73,7 +83,7 @@ rw::TexDictionary* RwTexDictionaryGtaStreamRead(rw::Stream* pStream)
         return NULL;
     }
 
-    if (pStream->read8(&binTexDict, size) != size)
+    if (!ReadTexDictionaryHeader(pStream, binTexDict, size))
     {
         return NULL;
     }
@@ -115,7 +125,7 @@ rw::TexDictionary* RwTexDictionaryGtaStreamRead1(rw::Stream* pStream)
         return NULL;
     }
 
-    if (pStream->read8(&binTexDict, size) != size)
+    if (!ReadTexDictionaryHeader(pStream, binTexDict, size))
     {
         return NULL;
     }

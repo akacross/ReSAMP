@@ -11,8 +11,8 @@
 
 // matching buildings and dummies are taken out of the world and kept in a list
 // until the next gmx or disconnect; ipl entities streamed in later are checked before they are added
-// sa-mp 0.3.7 allows 1000 removals per player
-#define MAX_REMOVED_BUILDINGS 1000
+// sa-mp 0.3.7 allows 1000 removals per player, some servers send more
+#define MAX_REMOVED_BUILDINGS 5000
 #define MAX_REMOVED_ENTITIES 8192
 
 struct RemovedBuilding
@@ -100,6 +100,10 @@ static void ApplyRemoval(const RemovedBuilding& r)
 
 void RemoveBuilding(int iModel, const CVector& vecPos, float fRadius)
 {
+    // a removal sent again is kept once
+    for (int i = 0; i < s_iNumRemovedBuildings; i++)
+        if (s_RemovedBuildings[i].iModel == iModel && s_RemovedBuildings[i].fRadius == fRadius && s_RemovedBuildings[i].vecPos == vecPos)
+            return;
     if (s_iNumRemovedBuildings >= MAX_REMOVED_BUILDINGS)
         return;
     RemovedBuilding& r = s_RemovedBuildings[s_iNumRemovedBuildings++];

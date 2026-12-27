@@ -1,5 +1,4 @@
 #include "Automobile.h"
-#include "../Scripts/ScriptMemoryGame.h"
 
 #include "../Audio/AudioEngine.h"
 #include "../Audio/GameAudioEvents.h"
@@ -39,6 +38,7 @@
 #include "../Renderer/World/RtShadows.h"
 #include "../Renderer/World/Shadows.h"
 #include "../Renderer/World/VisibilityPlugins.h"
+#include "../Scripts/ScriptMemoryGame.h"
 #include "../Weapons/Explosion.h"
 #include "../World/Camera/Camera.h"
 #include "../World/Fire.h"
@@ -1487,7 +1487,7 @@ void CAutomobile::ProcessCarOnFireAndExplode(bool forceExplode)
 
     if (EngineDamage > DT_ENGINE_ON_FIRE && m_nHealth > VEHICLE_HEALTH_ON_FIRE)
     {
-        m_nHealth -= 2.0f;
+        m_nHealth -= 2.0f * CTimer::GetTimeStepRatio30();
     }
 
     ProcessDelayedExplosion();
@@ -2715,8 +2715,8 @@ void CAutomobile::ProcessControl()
 
         float fSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
 
-        if (m_nVehicleFlags.bAudioChangingGear && !GamePatched(GAME_PATCH_GEAR_CHANGE_KICK) && GetGasPedal() > 0.4f && GetBrakePedal() < 0.1f && fSpeed > 0.15f && this == FindPlayerVehicle() &&
-            TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_1STPERSON)
+        if (m_nVehicleFlags.bAudioChangingGear && !GamePatched(GAME_PATCH_GEAR_CHANGE_KICK) && GetGasPedal() > 0.4f && GetBrakePedal() < 0.1f && fSpeed > 0.15f &&
+            this == FindPlayerVehicle() && TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_1STPERSON)
         {
             bool bOkToChange = false;
             if (GetStatus() == STATUS_PLAYER && !(pHandling->mFlags & MF_IS_BUS))
@@ -3817,7 +3817,8 @@ void CAutomobile::UpdateWheelMatrix(int32 nWheelIndex, int32 nOptionFlags)
         if (!(nOptionFlags & WHEELMATRIX_NO_HOVER_TILT))
             matrix.RotateY(fRhsWheel * -HALFPI);
 
-        if (!(nOptionFlags & WHEELMATRIX_NO_HOVER_SPRAY))
+        // the spray per 30 Hz tick, as thick at any frame rate as at 30 fps
+        if (!(nOptionFlags & WHEELMATRIX_NO_HOVER_SPRAY) && CTimer::GetTicks30())
         {
             FxPrtMult_c fxMultsWater(1.0f, 1.0f, 1.0f, 0.2f, 0.5f, 0.0f, 0.05f);
 
@@ -3856,6 +3857,16 @@ void CAutomobile::UpdateWheelMatrix(int32 nWheelIndex, int32 nOptionFlags)
 
     matrix.Translate(posn);
     matrix.UpdateRW();
+}
+
+CVector CAutomobile::GetInnerWheelOffset(int32 nWheel)
+{
+    rw::Frame* pWheel = m_aCarNodes[nWheel == REAR_LEFT_WHEEL ? CAR_WHEEL_LR : CAR_WHEEL_RR];
+    if (pWheel == NULL)
+        return CVector(0.0f, 0.0f, 0.0f);
+    // the wheel's frame has its size and width as the scale
+    float fOffset = DOUBLE_WHEEL_OFFSET * CVector(pWheel->matrix.right).Magnitude();
+    return GetMatrix().GetRight() * (nWheel == REAR_LEFT_WHEEL ? fOffset : -fOffset);
 }
 
 void CAutomobile::PreRender()
@@ -3933,6 +3944,15 @@ void CAutomobile::PreRender()
 
                     AddSingleWheelParticles((tWheelState)m_aWheelState[i], Damage.GetWheelStatus(i), m_aRatioHistory[i], fTempSpeed, &m_aWheelColPoints[i],
                                             &m_aWheelColPoints[i].GetPosition(), fOutsideVector, i, aWheelSkidmarkType[i], &bWheelBloody[i], nWheelParticleFlags);
+
+                    // double rear wheels: the inner wheel leaves its own smoke and marks
+                    if ((i == REAR_LEFT_WHEEL || i == REAR_RIGHT_WHEEL) && (pHandling->mFlags & MF_DOUBLE_REAR_WHEELS))
+                    {
+                        CColPoint colInner = m_aWheelColPoints[i];
+                        colInner.SetPosition(colInner.GetPosition() + GetInnerWheelOffset(i));
+                        AddSingleWheelParticles((tWheelState)m_aWheelState[i], Damage.GetWheelStatus(i), m_aRatioHistory[i], fTempSpeed, &colInner, &colInner.GetPosition(),
+                                                fOutsideVector, i + INNER_WHEEL_INDEX, aWheelSkidmarkType[i], &bWheelBloody[i], nWheelParticleFlags);
+                    }
                 }
             }
         }
@@ -3949,6 +3969,14 @@ void CAutomobile::PreRender()
             AddSingleWheelParticles((tWheelState)m_aWheelState[REAR_LEFT_WHEEL], Damage.GetWheelStatus(REAR_LEFT_WHEEL), m_aRatioHistory[REAR_LEFT_WHEEL], fTempSpeed,
                                     &m_aWheelColPoints[REAR_LEFT_WHEEL], &vecColPosition, 1.0f, 5, aWheelSkidmarkType[REAR_LEFT_WHEEL], &bWheelBloody[REAR_LEFT_WHEEL],
                                     nWheelParticleFlags);
+            if (pHandling->mFlags & MF_DOUBLE_REAR_WHEELS)
+            {
+                CColPoint colInner = m_aWheelColPoints[REAR_LEFT_WHEEL];
+                colInner.SetPosition(vecColPosition + GetInnerWheelOffset(REAR_LEFT_WHEEL));
+                AddSingleWheelParticles((tWheelState)m_aWheelState[REAR_LEFT_WHEEL], Damage.GetWheelStatus(REAR_LEFT_WHEEL), m_aRatioHistory[REAR_LEFT_WHEEL], fTempSpeed,
+                                        &colInner, &colInner.GetPosition(), 1.0f, 5 + INNER_WHEEL_INDEX, aWheelSkidmarkType[REAR_LEFT_WHEEL], &bWheelBloody[REAR_LEFT_WHEEL],
+                                        nWheelParticleFlags);
+            }
 
             nWheelParticleFlags = 0;
             if (bWheelBloody[REAR_RIGHT_WHEEL])
@@ -3960,6 +3988,14 @@ void CAutomobile::PreRender()
             AddSingleWheelParticles((tWheelState)m_aWheelState[REAR_RIGHT_WHEEL], Damage.GetWheelStatus(REAR_RIGHT_WHEEL), m_aRatioHistory[REAR_RIGHT_WHEEL], fTempSpeed,
                                     &m_aWheelColPoints[REAR_RIGHT_WHEEL], &vecColPosition, 1.0f, 6, aWheelSkidmarkType[REAR_RIGHT_WHEEL], &bWheelBloody[REAR_RIGHT_WHEEL],
                                     nWheelParticleFlags);
+            if (pHandling->mFlags & MF_DOUBLE_REAR_WHEELS)
+            {
+                CColPoint colInner = m_aWheelColPoints[REAR_RIGHT_WHEEL];
+                colInner.SetPosition(vecColPosition + GetInnerWheelOffset(REAR_RIGHT_WHEEL));
+                AddSingleWheelParticles((tWheelState)m_aWheelState[REAR_RIGHT_WHEEL], Damage.GetWheelStatus(REAR_RIGHT_WHEEL), m_aRatioHistory[REAR_RIGHT_WHEEL], fTempSpeed,
+                                        &colInner, &colInner.GetPosition(), 1.0f, 6 + INNER_WHEEL_INDEX, aWheelSkidmarkType[REAR_RIGHT_WHEEL], &bWheelBloody[REAR_RIGHT_WHEEL],
+                                        nWheelParticleFlags);
+            }
         }
 
         if (!CCullZones::CamNoRain() && !CCullZones::PlayerNoRain())

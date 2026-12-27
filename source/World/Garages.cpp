@@ -16,6 +16,7 @@
 #include "../ModelInfo/ModelIds.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../Network/NetGame.h"
 #include "../Peds/Input/Pad.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
@@ -116,7 +117,8 @@ void CGarages::Update()
         }
     }
 
-    if ((CTimer::m_FrameCounter & GARAGE_TIDY_FRAME_MASK) == GARAGE_TIDY_FRAME)
+    // online the wrecks and the cars on their roof are the server's to take away, the vehicle pool still has them
+    if (!pNetGame && (CTimer::m_FrameCounter & GARAGE_TIDY_FRAME_MASK) == GARAGE_TIDY_FRAME)
     {
         if (++GarageToBeTidied >= MAX_NUM_GARAGES)
             GarageToBeTidied = 0;
@@ -1601,6 +1603,10 @@ int32 CGarages::FindGarageForObject(CObject* pObject)
 
 void CObject::ProcessGarageDoorBehaviour()
 {
+    // a server's object with a garage door's model has no dummy, and isn't a garage's door
+    if (m_pRelatedDummy == NULL)
+        return;
+
     if (m_Garage < 0)
     {
         m_Garage = CGarages::FindGarageForObject(this);

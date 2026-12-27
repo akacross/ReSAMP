@@ -39,7 +39,7 @@ static_assert(SDL_arraysize(aCharsets) == SDL_arraysize(aCharsetNames), "charset
 static const char* const aOffOn[] = {"off", "on"};
 static const char* const aReflexModes[] = {"off", "on", "boost"};
 static const char* const aAoModes[] = {"off", "ssao", "gtao", "rtao"};
-static const char* const aSkyModes[] = {"default", "low", "high", "skybox"};
+static const char* const aSkyModes[] = {"default", "low", "high", "skybox", "noclouds"};
 static const char* const aReflectionModes[] = {"off", "screen", "raytraced"};
 static const char* const aSwapchainFormats[] = {"bgra8", "rgba8"};
 
@@ -52,7 +52,7 @@ static CConVarList s_aSettings[] = {
     {"raytracing", 0, aOffOn, "Ray traced shadows from the sun and the moon", 0, OnSettingChanged},
     {"ambientocclusion", AO_MODE_OFF, aAoModes, "Darker corners and gaps, rtao with raytracing only", 0, OnSettingChanged},
     {"rtlights", 0, aOffOn, "Ray traced lights, with raytracing", 0, OnSettingChanged},
-    {"clouds", SKY_DEFAULT, aSkyModes, "The sky: the game's, volumetric clouds or RealSkybox", 0, OnSettingChanged},
+    {"clouds", SKY_DEFAULT, aSkyModes, "The sky: the game's, volumetric clouds, RealSkybox or no clouds", 0, OnSettingChanged},
     {"reflections", 0, aReflectionModes, "Reflections, of the screen or ray traced", 0, OnSettingChanged},
     {"grass", 0, aOffOn, "Grass on the ground", 0, OnSettingChanged},
     {"volumetriclights", 0, aOffOn, "Lights glow in the fog and the rain, with rtlights", 0, OnSettingChanged},
@@ -70,7 +70,11 @@ static CConVarList s_aSettings[] = {
     {"occlusionculling", 0, aOffOn, "What's hidden behind walls and hills isn't drawn", 0, OnSettingChanged},
     {"batchdraws", 1, aOffOn, "Buildings are drawn with less work for the CPU", 0, OnSettingChanged},
     {"gpuculling", 1, aOffOn, "The GPU finds what's in view, with batchdraws", 0, OnSettingChanged},
+    {"heathaze", 1, aOffOn, "The air shimmers in the heat, over fire and under water", 0, OnSettingChanged},
+    {"softshadows", 1, aOffOn, "The soft shadows under people, lamp posts and cars", 0, OnSettingChanged},
     {"charset", 0, aCharsets, "What the servers' text is in", 0, OnSettingChanged},
+    {"switchreload", 1, aOffOn, "Changing to a weapon fills its clip", 0, OnSettingChanged},
+    {"focusmenu", 0, aOffOn, "The pause menu opens when you come back to the game's window", 0, OnSettingChanged},
 };
 static_assert(SDL_arraysize(s_aSettings) == NUM_EXTRA_SETTINGS, "settings");
 
@@ -109,7 +113,7 @@ static const char* GetSection(int32 setting)
 {
     if (setting >= EXTRA_SETTING_REVERB && setting <= EXTRA_SETTING_HRTF)
         return "audio";
-    return setting == EXTRA_SETTING_CHARSET ? "misc" : "graphics";
+    return setting >= EXTRA_SETTING_CHARSET ? "misc" : "graphics";
 }
 
 static void ApplyCharset()

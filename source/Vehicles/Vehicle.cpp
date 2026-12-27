@@ -3219,6 +3219,12 @@ void CVehicle::ApplyBoatWaterResistance(tBoatHandlingData* pBoatHandling, float 
 
 void CVehicle::DoBoatSplashes(float fForceMag)
 {
+    // per 30 Hz tick, as thick at any frame rate as at 30 fps; the force is the frame's push of the water, smaller the
+    // shorter the frame
+    if (!CTimer::GetTicks30())
+        return;
+    fForceMag /= MAX(0.01f, CTimer::GetTimeStepRatio30());
+
     float fMoveSpeed = m_vecMoveSpeed.MagnitudeSqr();
 
     if (fMoveSpeed > 0.05f * 0.05f && GetMatrix().GetUp().z > 0.0f && !TheCamera.GetLookingForwardFirstPerson() && IsVisible())
@@ -3748,7 +3754,9 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
         AudioEngine.ReportCollision(this, FindPlayerPed(0), pColPoint->GetSurfaceTypeA(), pColPoint->GetSurfaceTypeB(), *pVecPos, NULL, 1.0f, 1.0f, false, true);
     }
 
-    MakeDirty(*pColPoint);
+    // once a pair
+    if (nWheelIndex < INNER_WHEEL_INDEX)
+        MakeDirty(*pColPoint);
 
     switch (nWheelState)
     {
