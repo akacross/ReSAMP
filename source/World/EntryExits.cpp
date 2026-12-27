@@ -2,6 +2,7 @@
 
 #include "../Audio/AudioZones.h"
 #include "../Collision/ColStore.h"
+#include "../Core/FileMgr.h"
 #include "../Core/General.h"
 #include "../Core/Maths/Maths.h"
 #include "../Core/Maths/Matrix.h"
@@ -234,7 +235,10 @@ int32 CEntryExitManager::AddOne(float px, float py, float pz, float prot, float 
     CEntryExit* p_newEntryExit = mp_poolEntryExits->New();
 
     if (p_newEntryExit == NULL)
-        return 0;
+    {
+        CFileMgr::LogError("the map has more than %d doors, the rest is left out", mp_poolEntryExits->GetSize());
+        return -1;
+    }
 
     if (flags & EEFLAG_BURGLARY_HOUSE)
     {
@@ -407,8 +411,23 @@ void CEntryExitManager::AddEntryExitToStack(CEntryExit* pEE)
     }
     else
     {
+        // when every place is taken, the oldest one goes
+        if (ms_entryExitStackPosn >= ENTRYEXIT_STACK_SIZE)
+        {
+            for (int32 i = 1; i < ENTRYEXIT_STACK_SIZE; i++)
+                ms_entryExitStack[i - 1] = ms_entryExitStack[i];
+            ms_entryExitStackPosn = ENTRYEXIT_STACK_SIZE - 1;
+        }
         ms_entryExitStack[ms_entryExitStackPosn++] = pEE;
     }
+}
+
+void CEntryExitManager::PlayerPutOutside(CPed* pPlayer)
+{
+    // as COMMAND_SET_CHAR_AREA_VISIBLE does for the main map
+    pPlayer->m_pLastEntryExit = NULL;
+    ClearEntryExitStack();
+    CTimeCycle::StopExtraColour(false);
 }
 
 void CEntryExitManager::GetPositionRelativeToOutsideWorld(CVector& posn)

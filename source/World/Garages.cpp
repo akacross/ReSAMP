@@ -5,6 +5,7 @@
 #include "../Audio/GameAudioEvents.h"
 #include "../Audio/Radio/AERadioTrackManager.h"
 #include "../Collision/ColModel.h"
+#include "../Core/FileMgr.h"
 #include "../Core/General.h"
 #include "../Core/Maths/Maths.h"
 #include "../Core/Timer.h"
@@ -140,6 +141,12 @@ void CGarages::Update()
 int16 CGarages::AddOne(float BaseX, float BaseY, float BaseZ, float Point1X, float Point1Y, float Point2X, float Point2Y, float CeilingZ, uint8 Type,
                        uint32 ModelIndexToBeCollected, char* pName, uint32 FlagsFromMax)
 {
+    if (NumGarages >= MAX_NUM_GARAGES)
+    {
+        CFileMgr::LogError("the map has more than %d garages, the rest is left out", MAX_NUM_GARAGES);
+        return -1;
+    }
+
     aGarages[NumGarages].MinX = MIN(MIN(MIN(BaseX, Point1X), Point2X), Point1X + Point2X - BaseX);
     aGarages[NumGarages].MaxX = MAX(MAX(MAX(BaseX, Point1X), Point2X), Point1X + Point2X - BaseX);
     aGarages[NumGarages].MinY = MIN(MIN(MIN(BaseY, Point1Y), Point2Y), Point1Y + Point2Y - BaseY);

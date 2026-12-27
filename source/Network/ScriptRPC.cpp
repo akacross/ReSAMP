@@ -473,6 +473,8 @@ static void ScrSetPlayerInterior(RPCParameters* rpcParams)
     if (CPlayerPed* pPed = GetLocalPed())
     {
         pPed->SetAreaCode(byteInterior);
+        if (byteInterior == AREA_MAIN_MAP)
+            CEntryExitManager::PlayerPutOutside(pPed);
         // 04e4 REQUEST_COLLISION at the ped
         CColStore::RequestCollision(CVector(pPed->GetPosition().x, pPed->GetPosition().y, 0.0f), CGame::currArea);
     }

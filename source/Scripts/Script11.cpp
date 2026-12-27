@@ -129,7 +129,8 @@ void CRunningScript::PlayAnimScriptCommand(int32 CurrCommand)
         }
         pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(pTask);
         const int iVacantSlot = CPedScriptedTaskRecord::GetVacantSlot();
-        CPedScriptedTaskRecord::ms_scriptedTasks[iVacantSlot].Set(pPed, CurrCommand, pTask);
+        if (iVacantSlot >= 0)
+            CPedScriptedTaskRecord::ms_scriptedTasks[iVacantSlot].Set(pPed, CurrCommand, pTask);
         return;
     }
 
@@ -1595,7 +1596,8 @@ int8 CRunningScript::ProcessCommands2000To2099(int32 CurrCommand)
             strncpy(CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].NumberToInsert1 = temp_int;
             CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame].NumberToInsert2 = fraction_int;
-            CTheScripts::NumberOfIntroTextLinesThisFrame++;
+            if (CTheScripts::NumberOfIntroTextLinesThisFrame < NUM_INTRO_TEXT_LINES)
+                CTheScripts::NumberOfIntroTextLinesThisFrame++;
             return 0;
         case COMMAND_DOES_GROUP_EXIST:
         {

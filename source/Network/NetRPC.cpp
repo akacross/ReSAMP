@@ -346,6 +346,8 @@ static void ScmEvent(RPCParameters* p)
             CGame::currArea = byteInterior;
             CStreaming::RemoveBuildingsNotInArea(byteInterior);
             pLocalPed->SetAreaCode(byteInterior);
+            if (byteInterior == AREA_MAIN_MAP)
+                CEntryExitManager::PlayerPutOutside(pLocalPed);
             SetLocalControllable(dwParam1 == 0);
             break;
         }
