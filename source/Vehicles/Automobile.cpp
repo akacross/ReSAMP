@@ -2551,11 +2551,12 @@ void CAutomobile::ProcessControl()
         }
     }
 
-    if (IsOnMovingPhysical())
-    {
+    // on a car that's about to sleep it counts its still frames too, they stop in the same frame
+    eGroundMotion groundMotion = GetGroundMotion();
+    if (groundMotion != GROUND_STILL)
         bSkipPhysics = false;
+    if (groundMotion == GROUND_MOVING)
         m_nNoOfStaticFrames = 0;
-    }
 
     VehicleDamage(0.0f, 0, NULL, NULL, NULL, WEAPONTYPE_RAMMEDBYCAR);
 
@@ -6531,10 +6532,12 @@ void CAutomobile::ProcessSuspension()
         {
             aWheelDirections[i] = -1.0f * GetMatrix().GetUp();
 
-            if (aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
-                aWheelOffsets[i] = m_aWheelColPoints[i].GetPosition() - GetPosition();
-            else
+            // fix: the original took the corner wheel's last point for a middle wheel even if the corner one touches nothing: it's
+            // from long ago or was never set, and threw the rhino away. the middle one's own, from below, stays then
+            if (aWheelRatios[i] >= BILLS_EXTENSION_LIMIT)
                 aWheelOffsets[i] = CVector(0.0f, 0.0f, 0.0f);
+            else if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
+                aWheelOffsets[i] = m_aWheelColPoints[i].GetPosition() - GetPosition();
         }
 
         for (int32 i = 0; i < MAX_WHEELS; i++)
@@ -6564,7 +6567,12 @@ void CAutomobile::ProcessSuspension()
                 if (GetModelIndex() == MODEL_VORTEX)
                     ApplySpringCollision(fSusForce, aWheelDirections[i], aWheelOffsets[i], aWheelRatios[i], fSusBias, aWheelSpringForces[i]);
                 else
-                    ApplySpringCollisionAlt(fSusForce, aWheelDirections[i], aWheelOffsets[i], aWheelRatios[i], fSusBias, m_aWheelColPoints[i].GetNormal(), aWheelSpringForces[i]);
+                {
+                    // it may turn the point's round
+                    CVector vecUp = GetMatrix().GetUp();
+                    CVector& vecNormal = m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT ? m_aWheelColPoints[i].GetNormal() : vecUp;
+                    ApplySpringCollisionAlt(fSusForce, aWheelDirections[i], aWheelOffsets[i], aWheelRatios[i], fSusBias, vecNormal, aWheelSpringForces[i]);
+                }
             }
         }
 

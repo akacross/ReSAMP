@@ -10,10 +10,14 @@
 #include "Object.h"
 #include "ObjectMaterialText.h"
 
+#include <SDL3/SDL_timer.h>
 #include <unordered_map>
 
 #include <string.h>
 #include <vector>
+
+// what a frame spends on new texts
+static const uint64 FRAME_TEXTS_NS = 2000000;
 
 // objects holding any material, looked up from their render
 static std::unordered_map<CObject*, NetObject*> s_objects;
@@ -98,13 +102,16 @@ static void LoadTexture(NetObjectMaterial* pMat)
         if (!CTxdStore::GetTxd(slot))
             return;
     }
-    rw::Texture* pTex = CTxdStore::GetTxd(slot)->find(pMat->szTexture);
+    // as sa-mp reads it, with the reference: the txd's parents are searched too
+    CTxdStore::PushCurrentTxd();
+    CTxdStore::SetCurrentTxd(slot);
+    rw::Texture* pTex = rw::Texture::read(pMat->szTexture, NULL);
+    CTxdStore::PopCurrentTxd();
     if (!pTex)
         return;
     // the ref keeps the txd from being streamed out while the object uses it
     CTxdStore::AddRef(slot);
     pMat->iTxdSlot = slot;
-    pTex->addRef();
     pMat->pTexture = pTex;
 }
 
@@ -176,10 +183,12 @@ void ObjectMaterialsShutdown() {}
 void ObjectMaterialsPreRender()
 {
     CRenderZone zone("ObjectMaterialsPreRender");
+    const uint64 nStart = SDL_GetTicksNS();
     for (auto& it : s_objects)
     {
         NetObject* pNet = it.second;
-        // only streamed in objects get their text, as sa-mp's ConstructMaterialText
+        // only streamed in objects get their text, as sa-mp's ConstructMaterialText. many come at once, the rest of them wait
+        // blank for the next frames
         if (!pNet->pObject || !pNet->pObject->m_pRwObject)
             continue;
         for (int i = 0; i < MAX_OBJECT_MATERIALS; i++)
@@ -190,6 +199,8 @@ void ObjectMaterialsPreRender()
             CreateTextTexture(pMat);
             // the attempt counts even when it made nothing
             pMat->bTextDrawn = true;
+            if (SDL_GetTicksNS() - nStart > FRAME_TEXTS_NS)
+                return;
         }
     }
 }

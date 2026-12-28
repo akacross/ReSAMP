@@ -88,6 +88,11 @@ CPhysical::CPhysical()
     m_fTurnMass = 1.0f;
     m_fMassMultiplier = 1.0f;
     m_fAirResistance = 0.1f;
+    m_fElasticity = 0.0f;
+    m_fBuoyancyConstant = 0.0f;
+    m_LastCollisionTime = 0;
+    m_vecAttachPosnOffset = CVector(0.0f, 0.0f, 0.0f);
+    m_vecAttachTiltOffset = CVector(0.0f, 0.0f, 0.0f);
 
     m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
     m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
@@ -2149,6 +2154,23 @@ void CPhysical::ProcessControl()
     }
 }
 
+// a ped's push on a vehicle or an object. a walking ped's speed is set again each frame, so its push repeats every frame: per
+// second as at 30 fps. but the tyres of a standing car take all of its speed away each frame, so it always gets at least as
+// fast as a push at 30 fps makes a standing one. that part doesn't tilt it, the tyres don't take the roll away
+static void ApplyPedPush(CPhysical* pPhysical, const CVector& vecForce, const CVector& vecOffset, const CVector& vecCOM, float fSpeed, float fPushedSpeed,
+                         float fStandingPushedSpeed)
+{
+    const float fShare = CMaths::Min(1.0f, CTimer::GetTimeStepRatio30());
+    const float fPush = fPushedSpeed - fSpeed;
+    const float fExtra = fPush != 0.0f ? CMaths::Clamp((fStandingPushedSpeed - fSpeed) / fPush, fShare, 1.0f) - fShare : 0.0f;
+    pPhysical->ApplyForce(vecForce * fShare, vecOffset, true);
+    if (fExtra > 0.0f)
+    {
+        const CVector vecUp = pPhysical->GetMatrix().GetUp();
+        pPhysical->ApplyForce(vecForce * fExtra, vecOffset - vecUp * DotProduct(vecOffset - vecCOM, vecUp), true);
+    }
+}
+
 // MassMultB starts at 1.0f (the door arm stores nothing), an infinite-mass static object returns first, and the
 // object's impulse is worked out per GetHasHitWall() as in ApplySoftCollision(CEntity *)
 bool CPhysical::ApplyCollision(CPhysical* pPhysical, CColPoint& colPoint, float& fImpulseMagnitudeA, float& fImpulseMagnitudeB)
@@ -2492,10 +2514,7 @@ bool CPhysical::ApplyCollision(CPhysical* pPhysical, CColPoint& colPoint, float&
                 if (pPhysical->GetIsInSafePosition())
                     pPhysical->UnsetIsInSafePosition();
 
-                // a walking ped's speed is set again each frame, so this push repeats every frame: per
-                // second as at 30 fps
-                vecForceB *= CMaths::Min(1.0f, CTimer::GetTimeStepRatio30());
-                pPhysical->ApplyForce(vecForceB, vecOffsetB, true);
+                ApplyPedPush(pPhysical, vecForceB, vecOffsetB, vecCOMb, Vb, Vb2, Ma * Va / (Ma + Mb));
             }
 
             AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(), colPoint.GetPosition(), &colPoint.GetNormal(),
@@ -2548,9 +2567,7 @@ bool CPhysical::ApplyCollision(CPhysical* pPhysical, CColPoint& colPoint, float&
             {
                 if (vecForceA.z < 0.0f)
                     vecForceA.z = 0.0f;
-                // as the ped's push above, it repeats every frame: per second as at 30 fps
-                vecForceA *= CMaths::Min(1.0f, CTimer::GetTimeStepRatio30());
-                ApplyForce(vecForceA, vecOffsetA, true);
+                ApplyPedPush(this, vecForceA, vecOffsetA, vecCOMa, Va, Va2, Mb * Vb / (Ma + Mb));
             }
 
             if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
@@ -2948,9 +2965,7 @@ bool CPhysical::ApplySoftCollision(CPhysical* pPhysical, CColPoint& colPoint, fl
 
             if (!pPhysical->m_nPhysicalFlags.bInfiniteMass && !bThisStandingOnPhysical)
             {
-                // as the ped's push in ApplyCollision: per second as at 30 fps
-                vecForceB *= CMaths::Min(1.0f, CTimer::GetTimeStepRatio30());
-                pPhysical->ApplyForce(vecForceB, vecOffsetB, true);
+                ApplyPedPush(pPhysical, vecForceB, vecOffsetB, vecCOMb, Vb, Vb2, Ma * Va / (Ma + Mb));
             }
 
             AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(), colPoint.GetPosition(), &colPoint.GetNormal(),
@@ -3001,9 +3016,7 @@ bool CPhysical::ApplySoftCollision(CPhysical* pPhysical, CColPoint& colPoint, fl
             {
                 if (vecForceA.z < 0.0f)
                     vecForceA.z = 0.0f;
-                // as the ped's push in ApplyCollision: per second as at 30 fps
-                vecForceA *= CMaths::Min(1.0f, CTimer::GetTimeStepRatio30());
-                ApplyForce(vecForceA, vecOffsetA, true);
+                ApplyPedPush(this, vecForceA, vecOffsetA, vecCOMa, Va, Va2, Mb * Vb / (Ma + Mb));
             }
 
             if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
@@ -4021,7 +4034,7 @@ void CPhysical::ProcessCollision()
     m_nPhysicalFlags.bSkipLineCol = false;
 
     if (m_vecMoveSpeed.x == 0.0f && m_vecMoveSpeed.y == 0.0f && m_vecMoveSpeed.z == 0.0f && m_vecTurnSpeed.x == 0.0f && m_vecTurnSpeed.y == 0.0f && m_vecTurnSpeed.z == 0.0f &&
-        !m_nPhysicalFlags.bTrainForceCol && GetStatus() != STATUS_PLAYER && !(GetIsTypeVehicle() && ((CVehicle*)this)->IsOnMovingPhysical()) &&
+        !m_nPhysicalFlags.bTrainForceCol && GetStatus() != STATUS_PLAYER && !(GetIsTypeVehicle() && ((CVehicle*)this)->GetGroundMotion() != CVehicle::GROUND_STILL) &&
         !(GetIsTypePed() && (((CPed*)this)->IsPlayer() || ((CPed*)this)->m_nPedFlags.bTestForBlockedPositions || !((CPed*)this)->m_nPedFlags.bIsStanding)))
     {
         if (GetIsTypePed())
