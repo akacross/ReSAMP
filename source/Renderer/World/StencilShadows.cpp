@@ -115,10 +115,10 @@ inline bool IsStencilShadowCasterHidden(CEntity* pEntity)
     return false;
 }
 
-// medium effects quality or better, and the shadows setting on: not off and not the soft ones only
+// medium effects quality or better, and their setting on
 bool AreStencilShadowsEnabled()
 {
-    return g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM && CExtraSettings::Get(EXTRA_SETTING_SOFT_SHADOWS) == SHADOWS_ON;
+    return g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM && CExtraSettings::Get(EXTRA_SETTING_VOLUME_SHADOWS) != 0;
 }
 #if defined(COMPILER_GCC) || defined(COMPILER_CLANG)
 static bool (*const portAreStencilShadowsEnabled)() __attribute__((used)) = AreStencilShadowsEnabled;
@@ -329,6 +329,17 @@ bool HasStencilShadow(CEntity* pEntity)
         return false;
     const CStencilShadowObject* pObject = FindStencilShadowObject(pEntity);
     return pObject && pObject->m_nNumIndices > 0;
+}
+
+float GetStencilShadowBottom(CEntity* pEntity)
+{
+    float fBottom = pEntity->GetPosition().z;
+    if (const CStencilShadowObject* pObject = FindStencilShadowObject(pEntity))
+    {
+        for (int32 i = 0; i < pObject->m_nNumPoints * 2; i++)
+            fBottom = MIN(fBottom, pObject->m_pVertices[i].z);
+    }
+    return fBottom;
 }
 
 inline void MoveStencilShadowObject(CStencilShadowObject** ppFrom, CStencilShadowObject** ppTo, CStencilShadowObject* pObject);

@@ -31,7 +31,8 @@ enum eExtraSetting
     EXTRA_SETTING_BATCH_DRAWS,       // the plain opaque meshes drawn as records and indirect draws: off, on
     EXTRA_SETTING_GPU_CULLING,       // the batched buildings and objects culled on the gpu, with the batched draws: off, on
     EXTRA_SETTING_HEAT_HAZE,         // the air's shimmer in the heat, over fire and under water: off, on
-    EXTRA_SETTING_SOFT_SHADOWS,      // the shadows of peds, poles and vehicles: eShadowMode
+    EXTRA_SETTING_SOFT_SHADOWS,      // the shadow textures and the peds' real time shadows: off, on
+    EXTRA_SETTING_VOLUME_SHADOWS,    // the vehicles', trees' and poles' stencil shadows, from medium effects quality on: off, on
     // from here on in the file's misc section
     EXTRA_SETTING_CHARSET,       // the servers' strings: CExtraSettings::GetCharsetName's, kept by name in the file
     EXTRA_SETTING_SWITCH_RELOAD, // changing to a weapon fills its clip, as in the original: off, on
@@ -56,14 +57,6 @@ enum eSkyMode
     SKY_VOLUMETRIC_HIGH,
     SKY_REAL_SKYBOX, // needs the mod's files
     SKY_NO_CLOUDS,   // the default one without its clouds
-};
-
-// EXTRA_SETTING_SOFT_SHADOWS's values
-enum eShadowMode
-{
-    SHADOWS_OFF,
-    SHADOWS_ON,   // the original's: from medium effects quality on vehicles, trees and poles have a stencil shadow
-    SHADOWS_SOFT, // only the shadow textures and the peds' real time ones
 };
 
 // fine tuning sliders, 1 is the default look

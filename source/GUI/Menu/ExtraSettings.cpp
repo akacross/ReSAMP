@@ -7,6 +7,7 @@
 #include "../../Core/IniFile.h"
 #include "../../Core/Log.h"
 #include "../../Core/Platform/platform.h"
+#include "../../Core/_stl_extensions.h"
 #include "../../Renderer/RwStuff/TexDb.h"
 #include "../../Renderer/World/RealSkybox.h"
 
@@ -37,7 +38,6 @@ static const char* const aCharsetNames[] = {"System default",
 static_assert(SDL_arraysize(aCharsets) == SDL_arraysize(aCharsetNames), "charsets");
 
 static const char* const aOffOn[] = {"off", "on"};
-static const char* const aShadowModes[] = {"off", "on", "soft"};
 static const char* const aReflexModes[] = {"off", "on", "boost"};
 static const char* const aAoModes[] = {"off", "ssao", "gtao", "rtao"};
 static const char* const aSkyModes[] = {"default", "low", "high", "skybox", "noclouds"};
@@ -72,7 +72,8 @@ static CConVarList s_aSettings[] = {
     {"batchdraws", 1, aOffOn, "Buildings are drawn with less work for the CPU", 0, OnSettingChanged},
     {"gpuculling", 1, aOffOn, "The GPU finds what's in view, with batchdraws", 0, OnSettingChanged},
     {"heathaze", 1, aOffOn, "The air shimmers in the heat, over fire and under water", 0, OnSettingChanged},
-    {"softshadows", SHADOWS_ON, aShadowModes, "The shadows of people, lamp posts and cars, soft for the soft ones only", 0, OnSettingChanged},
+    {"softshadows", 1, aOffOn, "Soft shadows under people, lamp posts and cars, where there's no volumetric one", 0, OnSettingChanged},
+    {"volshadows", 1, aOffOn, "Volumetric shadows of cars, trees and lamp posts, with medium effects quality or higher", 0, OnSettingChanged},
     {"charset", 0, aCharsets, "What the servers' text is in", 0, OnSettingChanged},
     {"switchreload", 1, aOffOn, "Changing to a weapon fills its clip", 0, OnSettingChanged},
     {"focusmenu", 0, aOffOn, "The pause menu opens when you come back to the game's window", 0, OnSettingChanged},
@@ -177,6 +178,15 @@ void CExtraSettings::Load()
         if (pOld && *pOld == "1")
             s_aSettings[EXTRA_SETTING_AO].LoadText(s_aSettings[EXTRA_SETTING_RAY_TRACING].Get() != 0 ? "rtao" : "ssao");
     }
+    // softshadows was both kinds' key: off, on, or soft for the soft ones only
+    if (!ini.Get("graphics", s_aSettings[EXTRA_SETTING_VOLUME_SHADOWS].GetName()))
+        if (const std::string* pOld = ini.Get("graphics", s_aSettings[EXTRA_SETTING_SOFT_SHADOWS].GetName()))
+        {
+            const bool bSoftOnly = EqualNoCase(*pOld, "soft") || *pOld == "2";
+            if (bSoftOnly)
+                s_aSettings[EXTRA_SETTING_SOFT_SHADOWS].LoadText("on");
+            s_aSettings[EXTRA_SETTING_VOLUME_SHADOWS].LoadText(!bSoftOnly && s_aSettings[EXTRA_SETTING_SOFT_SHADOWS].Get() ? "on" : "off");
+        }
     // the old swapchain format key
     if (!ini.Get("graphics", s_aSettings[EXTRA_SETTING_SWAPCHAIN_FORMAT].GetName()))
         if (const std::string* pOld = ini.Get("vulkan", "swapchain-format"))
