@@ -2156,18 +2156,23 @@ void CPhysical::ProcessControl()
 
 // a ped's push on a vehicle or an object. a walking ped's speed is set again each frame, so its push repeats every frame: per
 // second as at 30 fps. but the tyres of a standing car take all of its speed away each frame, so it always gets at least as
-// fast as a push at 30 fps makes a standing one. that part doesn't tilt it, the tyres don't take the roll away
+// fast as a push at 30 fps makes a standing one. one that comes towards the ped is only braked, per second as at 30 fps. that
+// part acts at the height where it's taken away again, else the two would tilt the car: on the ground under the tyres
 static void ApplyPedPush(CPhysical* pPhysical, const CVector& vecForce, const CVector& vecOffset, const CVector& vecCOM, float fSpeed, float fPushedSpeed,
                          float fStandingPushedSpeed)
 {
     const float fShare = CMaths::Min(1.0f, CTimer::GetTimeStepRatio30());
     const float fPush = fPushedSpeed - fSpeed;
-    const float fExtra = fPush != 0.0f ? CMaths::Clamp((fStandingPushedSpeed - fSpeed) / fPush, fShare, 1.0f) - fShare : 0.0f;
+    const float fFrom = fSpeed * fPush < 0.0f ? 0.0f : fSpeed;
+    const float fExtra = fPush != 0.0f ? CMaths::Clamp((fStandingPushedSpeed - fFrom) / fPush, fShare, 1.0f) - fShare : 0.0f;
     pPhysical->ApplyForce(vecForce * fShare, vecOffset, true);
     if (fExtra > 0.0f)
     {
         const CVector vecUp = pPhysical->GetMatrix().GetUp();
-        pPhysical->ApplyForce(vecForce * fExtra, vecOffset - vecUp * DotProduct(vecOffset - vecCOM, vecUp), true);
+        float fHeight = DotProduct(vecCOM, vecUp);
+        if (vecUp.z > 0.5f && pPhysical->GetIsTypeVehicle() && ((CVehicle*)pPhysical)->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+            fHeight = -((CVehicle*)pPhysical)->GetHeightAboveRoad();
+        pPhysical->ApplyForce(vecForce * fExtra, vecOffset - vecUp * (DotProduct(vecOffset, vecUp) - fHeight), true);
     }
 }
 

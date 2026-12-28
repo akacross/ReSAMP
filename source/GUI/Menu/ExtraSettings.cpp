@@ -37,6 +37,7 @@ static const char* const aCharsetNames[] = {"System default",
 static_assert(SDL_arraysize(aCharsets) == SDL_arraysize(aCharsetNames), "charsets");
 
 static const char* const aOffOn[] = {"off", "on"};
+static const char* const aShadowModes[] = {"off", "on", "soft"};
 static const char* const aReflexModes[] = {"off", "on", "boost"};
 static const char* const aAoModes[] = {"off", "ssao", "gtao", "rtao"};
 static const char* const aSkyModes[] = {"default", "low", "high", "skybox", "noclouds"};
@@ -71,7 +72,7 @@ static CConVarList s_aSettings[] = {
     {"batchdraws", 1, aOffOn, "Buildings are drawn with less work for the CPU", 0, OnSettingChanged},
     {"gpuculling", 1, aOffOn, "The GPU finds what's in view, with batchdraws", 0, OnSettingChanged},
     {"heathaze", 1, aOffOn, "The air shimmers in the heat, over fire and under water", 0, OnSettingChanged},
-    {"softshadows", 1, aOffOn, "The soft shadows under people, lamp posts and cars", 0, OnSettingChanged},
+    {"softshadows", SHADOWS_ON, aShadowModes, "The shadows of people, lamp posts and cars, soft for the soft ones only", 0, OnSettingChanged},
     {"charset", 0, aCharsets, "What the servers' text is in", 0, OnSettingChanged},
     {"switchreload", 1, aOffOn, "Changing to a weapon fills its clip", 0, OnSettingChanged},
     {"focusmenu", 0, aOffOn, "The pause menu opens when you come back to the game's window", 0, OnSettingChanged},

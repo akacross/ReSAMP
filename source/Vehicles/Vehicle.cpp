@@ -6513,9 +6513,46 @@ CVehicle::eGroundMotion CVehicle::GetGroundMotion()
     return motion;
 }
 
+// the lowest point of an entity's box as it lies
+static float GetLowestPoint(CEntity* pEntity)
+{
+    const CVector& vecMin = pEntity->GetColModel().GetBoundBoxMin();
+    const CVector& vecMax = pEntity->GetColModel().GetBoundBoxMax();
+    const CMatrix& matrix = pEntity->GetMatrix();
+    const CVector vecHalf = (vecMax - vecMin) * 0.5f;
+    CVector vecCentre;
+    pEntity->TransformIntoWorldSpace(vecCentre, (vecMin + vecMax) * 0.5f);
+    return vecCentre.z - CMaths::Abs(matrix.GetRight().z) * vecHalf.x - CMaths::Abs(matrix.GetForward().z) * vecHalf.y - CMaths::Abs(matrix.GetUp().z) * vecHalf.z;
+}
+
+// a car can sleep on it with its body, wedged on a truck: its wheels don't know of it then. one beside it stands as low as
+// it does and stays asleep
+static bool MayLieOn(CVehicle* pVehicle, CEntity* pEntity, float fLowestPoint)
+{
+    static const float LYING_HEIGHT = 0.3f;
+    if (pVehicle == pEntity || pVehicle->m_nNoOfStaticFrames <= PHYSICAL_MAX_STATIC_FRAMES)
+        return false;
+
+    // its sphere against the other one's box
+    CVector vecCentre;
+    pVehicle->TransformIntoWorldSpace(vecCentre, pVehicle->GetColModel().GetBoundOffset());
+    const CMatrix& matrix = pEntity->GetMatrix();
+    const CVector vecAway = vecCentre - pEntity->GetPosition();
+    const CVector vecLocal(DotProduct(vecAway, matrix.GetRight()), DotProduct(vecAway, matrix.GetForward()), DotProduct(vecAway, matrix.GetUp()));
+    const CVector& vecMin = pEntity->GetColModel().GetBoundBoxMin();
+    const CVector& vecMax = pEntity->GetColModel().GetBoundBoxMax();
+    const CVector vecNearest(CMaths::Clamp(vecLocal.x, vecMin.x, vecMax.x), CMaths::Clamp(vecLocal.y, vecMin.y, vecMax.y), CMaths::Clamp(vecLocal.z, vecMin.z, vecMax.z));
+    if ((vecLocal - vecNearest).MagnitudeSqr() > CMaths::Sqr(pVehicle->GetColModel().GetBoundRadius()))
+        return false;
+    return GetLowestPoint(pVehicle) > fLowestPoint + LYING_HEIGHT;
+}
+
 void CVehicle::WakeOnObject(CEntity* pObject)
 {
     CVehiclePool& VehPool = CPools::GetVehiclePool();
+    // peds go through here too, no car lies on one
+    const bool bCarries = pObject->GetIsTypeVehicle() || pObject->GetIsTypeObject();
+    const float fLowestPoint = bCarries ? GetLowestPoint(pObject) : 0.0f;
     for (int32 i = VehPool.GetSize() - 1; i >= 0; i--)
     {
         CVehicle* pVehicle = VehPool.GetSlot(i);
@@ -6525,15 +6562,14 @@ void CVehicle::WakeOnObject(CEntity* pObject)
         CVector* pOffsets;
         CColPoint* pColPoints;
         CPhysical** apGround = GetGroundPhysicals(pVehicle, nNum, pOffsets, pColPoints);
-        for (int32 w = 0; w < nNum; w++)
+        bool bOnIt = false;
+        for (int32 w = 0; w < nNum && !bOnIt; w++)
+            bOnIt = apGround[w] == pObject;
+        if (bOnIt || (bCarries && MayLieOn(pVehicle, pObject, fLowestPoint)))
         {
-            if (apGround[w] == pObject)
-            {
-                pVehicle->m_nNoOfStaticFrames = 0;
-                // else it's put to sleep at once, as one whose collision wasn't needed
-                pVehicle->m_nVehicleFlags.bVehicleColProcessed = true;
-                break;
-            }
+            pVehicle->m_nNoOfStaticFrames = 0;
+            // else it's put to sleep at once, as one whose collision wasn't needed
+            pVehicle->m_nVehicleFlags.bVehicleColProcessed = true;
         }
     }
 }

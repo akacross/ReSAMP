@@ -75,7 +75,12 @@ static const sGraphicsSetting aDetail[] = {
     {EXTRA_SETTING_TESSELLATION, "Tessellation", "Rounder cars, wheels and people up close.", GRAPHICS_MENU_NO_DEVICE},
     {EXTRA_SETTING_TEXTURE_VARIATION, "Texture Variation", "Ground, grass and rock textures without visible repeats.", "Not available: needs models\\texdb.txt."},
     {EXTRA_SETTING_VEGETATION_WIND, "Vegetation Wind", "Trees and plants sway in the wind.", GRAPHICS_MENU_NO_DEVICE},
-    {EXTRA_SETTING_SOFT_SHADOWS, "Soft Shadows", "The soft shadows under people, lamp posts and cars. Ray Tracing has its own instead.", GRAPHICS_MENU_NO_DEVICE},
+    {EXTRA_SETTING_SOFT_SHADOWS,
+     "Shadows",
+     "The shadows of people, lamp posts and cars. Ray Tracing has its own instead.",
+     GRAPHICS_MENU_NO_DEVICE,
+     {"Off", "On", "Soft Only"},
+     {"No shadows.", "Cars, trees and lamp posts cast a shadow of their own shape with Visual FX Quality at medium or higher.", "A soft dark patch under each, the lightest."}},
 };
 
 static const sGraphicsSetting aCamera[] = {

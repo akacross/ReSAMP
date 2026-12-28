@@ -1,5 +1,6 @@
 #include "RemovedBuildings.h"
 
+#include "../../Renderer/World/StencilShadows.h"
 #include "../Objects/Dummy.h"
 #include "../Objects/DummyObject.h"
 #include "../Objects/Object.h"
@@ -60,6 +61,7 @@ static void TakeOutOfWorld(CEntity* pEntity, bool bInWorld)
         return;
     if (bInWorld)
         CWorld::Remove(pEntity);
+    RemoveStencilShadow(pEntity);
     s_pRemovedEntities[s_iNumRemovedEntities++] = pEntity;
     // the lod stays, as sa-mp's: servers remove the lod model with its own call
 }

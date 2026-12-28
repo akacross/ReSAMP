@@ -317,9 +317,26 @@ void CShadows::StoreShadowToBeRendered(uint8 Type, rw::Texture* pTexture, CVecto
 #include "RtShadows.h"
 #include "StencilShadows.h"
 
+// a stencil shadow's volume ends 40 m from an aircraft along the light, that's at least this far down
+static const float STENCIL_SHADOW_FLYING_DEPTH = 24.0f;
+
+// the vehicle's stencil shadow is on the ground: an aircraft may be too high up for it
+static bool IsStencilShadowOnGround(CVehicle* pVehicle, VEH_SHD_TYPE VehicleShadowType)
+{
+    if (!HasStencilShadow(pVehicle))
+        return false;
+    if (VehicleShadowType != VEHICLE_SHADOW_HELI && VehicleShadowType != VEHICLE_SHADOW_PLANE && VehicleShadowType != VEHICLE_SHADOW_HUGEPLANE)
+        return true;
+    CColPoint colPoint;
+    CEntity* pGround = NULL;
+    const CVector& vecPos = pVehicle->GetPosition();
+    return CWorld::ProcessVerticalLine(vecPos, vecPos.z - STENCIL_SHADOW_FLYING_DEPTH, colPoint, pGround, true, false, false, false, true, false, NULL);
+}
+
 void CShadows::StoreShadowForVehicle(CVehicle* pVehicle, VEH_SHD_TYPE VehicleShadowType)
 {
-    if (AreStencilShadowsEnabled() || AreRtShadowsEnabled() || CExtraSettings::Get(EXTRA_SETTING_SOFT_SHADOWS) == 0)
+    // the soft one stays where there's no stencil shadow
+    if (AreRtShadowsEnabled() || CExtraSettings::Get(EXTRA_SETTING_SOFT_SHADOWS) == SHADOWS_OFF || IsStencilShadowOnGround(pVehicle, VehicleShadowType))
         return;
 
     rw::Texture* pShadowTexture = gpShadowCarTex;
@@ -672,7 +689,7 @@ void CShadows::StoreRealTimeShadow(CPhysical* pPhysical, float ShadowDisplacemen
 
 void CShadows::StoreShadowForPole(CEntity* pPole, float OffsetX, float OffsetY, float ShiftUp, float Length, float Width, uint32 Number)
 {
-    if (AreStencilShadowsEnabled() || AreRtShadowsEnabled() || CExtraSettings::Get(EXTRA_SETTING_SOFT_SHADOWS) == 0)
+    if (AreRtShadowsEnabled() || CExtraSettings::Get(EXTRA_SETTING_SOFT_SHADOWS) == SHADOWS_OFF || HasStencilShadow(pPole))
         return;
 
     if (CTimeCycle::GetPoleShadowStrength() == 0)

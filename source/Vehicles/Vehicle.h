@@ -722,7 +722,7 @@ public:
     bool AddWheelDirtAndWater(CColPoint& WheelColPoint, bool bProduceWheelDrops, bool bWheelsSpinning, bool bWheelInWater);
     bool BladeColSectorList(class CPtrList& list, CColModel& TestColModel, CMatrix& mat, int16 nAxis, float fImpactMult);
     // what the wheels rest on: it moves, it's a car about to sleep, or it's still and the car on it may sleep.
-    // and waking what sleeps on what's moved or deleted
+    // and waking what sleeps on what's moved or deleted, while it's still in its place
     enum eGroundMotion
     {
         GROUND_STILL,
